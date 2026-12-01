@@ -2,16 +2,47 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase, mensajeError } from '../lib/supabase'
 import { hhmm, plata } from '../lib/formato'
-import { LOGO, NOMBRE } from '../lib/marca'
+import { NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
+import '../carta-qr.css'
 
-interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean }
+interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null }
 interface CartaQR {
   local: string; bajada: string; mesa: number
   categorias: { nombre: string; productos: Prod[] }[]
   pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number }[] }[]
   llamado: boolean
 }
+const FIRMA: Record<string, string> = { Cervezas: 'artesanales', Tragos: 'para dar vueltas' }
+
+/** Productos seguidos con la misma foto (las versiones del gin tonic) van juntos, como en la carta impresa. */
+type Fila = { p: Prod } | { titulo: string; foto: string; items: { p: Prod; sub: string }[] }
+function agrupar(ps: Prod[]): Fila[] {
+  const out: Fila[] = []
+  for (let i = 0; i < ps.length; i++) {
+    let j = i
+    while (ps[i].foto && j + 1 < ps.length && ps[j + 1].foto === ps[i].foto) j++
+    const grupo = ps.slice(i, j + 1)
+    const pal = grupo.map((p) => p.nombre.split(' '))
+    let k = 0
+    while (grupo.length > 1 && pal.every((w) => w.length > k + 1 && w[k].toLowerCase() === pal[0][k].toLowerCase())) k++
+    if (k === 0) { out.push({ p: ps[i] }); continue }
+    out.push({ titulo: pal[0].slice(0, k).join(' '), foto: ps[i].foto!, items: grupo.map((p, n) => { const r = pal[n].slice(k).join(' '); return { p, sub: r.charAt(0).toUpperCase() + r.slice(1) } }) })
+    i = j
+  }
+  return out
+}
+const grad = (n: number) => `${String(Number(n)).replace('.', ',')}% ABV`
+
+function Luces() {
+  const xs = [30, 110, 190, 270, 350, 430, 510, 590]
+  const y = (x: number) => 8 + 22 * Math.sin((Math.PI * x) / 620)
+  return <svg className="mv-luces" viewBox="0 0 620 46" preserveAspectRatio="none" aria-hidden="true">
+    <path className="cable" d="M0 6 Q310 52 620 6" />
+    {xs.map((x) => <g key={x}><rect className="rosca" x={x - 3} y={y(x) + 2} width="6" height="5" rx="1" /><ellipse className="foco" cx={x} cy={y(x) + 12} rx="5.5" ry="7" /></g>)}
+  </svg>
+}
+
 const ESTADO = { esperando: 'Esperando al mozo', recibido: 'Recibido', preparando: 'Preparándose', listo: '¡Listo! Ya te lo llevan', entregado: 'Entregado' }
 
 /** La carta que ve el cliente al escanear el QR de la mesa. No necesita usuario. */
@@ -32,6 +63,18 @@ export default function Publico() {
     setC(data as CartaQR); setError('')
   }, [token])
   useEffect(() => { cargar(); const iv = window.setInterval(cargar, 15000); return () => window.clearInterval(iv) }, [cargar])
+  const nCats = c?.categorias.length ?? 0
+  useEffect(() => {   // la solapa marcada sigue a la sección que se está mirando
+    if (!nCats) return
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) setCat(Number(e.target.id.slice(4))) }, { rootMargin: '-90px 0px -65% 0px' })
+    document.querySelectorAll('.pub-sec').forEach((s) => io.observe(s))
+    return () => io.disconnect()
+  }, [nCats])
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('.pub-cats'), b = nav?.children[cat] as HTMLElement | undefined
+    if (nav && b) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' })
+  }, [cat])
+  useEffect(() => { document.body.classList.add('body-madera'); return () => document.body.classList.remove('body-madera') }, [])
   useEffect(() => { if (!msj) return; const t = window.setTimeout(() => setMsj(''), 3500); return () => window.clearTimeout(t) }, [msj])
 
   const productos = useMemo(() => Object.fromEntries((c?.categorias ?? []).flatMap((k) => k.productos).map((p) => [p.id, p])), [c])
@@ -52,23 +95,47 @@ export default function Publico() {
     setMsj(e ? mensajeError(e) : 'Avisamos al mozo. Ya viene.'); cargar()
   }
 
-  if (error) return <div className="pub"><div className="pub-cab"><img src={LOGO} alt="" width={72} height={72} /><h1>{NOMBRE}</h1></div><p className="pub-error">{error}</p></div>
-  if (!c) return <div className="pub"><p className="cargando" style={{ textAlign: 'center', marginTop: 80 }}>Cargando la carta…</p></div>
+  const cabeza = (mesa?: number, bajada?: string) => <>
+    <span className="mv-bandera izq" aria-hidden="true" /><span className="mv-bandera der" aria-hidden="true" />
+    <Luces />
+    <div className="pub-cab">
+      <h1 className="mv-titulo">{c?.local || NOMBRE}</h1>
+      <span className="mv-firma">La carta</span>
+      {bajada && <small className="mv-bajada">{bajada}</small>}
+      {mesa != null && <span className="pub-mesa mv-tag mv-mesa"><span>Mesa {mesa}</span></span>}
+    </div>
+  </>
+  if (error) return <div className="madera"><div className="pub">{cabeza()}<p className="pub-error">{error}</p></div></div>
+  if (!c) return <div className="madera"><div className="pub">{cabeza()}<p className="cargando" style={{ textAlign: 'center', marginTop: 40 }}>Cargando la carta…</p></div></div>
   const activos = c.pedidos.filter((p) => p.estado !== 'entregado')
 
-  return <div className="pub">
-    <div className="pub-cab"><img src={LOGO} alt="" width={72} height={72} /><div><h1>{c.local}</h1><small>{c.bajada}</small></div><span className="pub-mesa">Mesa {c.mesa}</span></div>
+  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado) return null
+    return n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
+      : <button className={`pub-add${chico ? ' chico' : ''}`} aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button> }
+
+  return <div className="madera"><div className="pub">
+    {cabeza(c.mesa, c.bajada)}
     {activos.length > 0 && <section className="pub-pedidos">{activos.map((p) => <div key={p.id} className={`pub-ped ${p.estado}`}>
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
     <nav className="pub-cats">{c.categorias.map((k, i) => <button key={k.nombre} aria-pressed={cat === i} onClick={() => { setCat(i); document.getElementById(`cat-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{k.nombre}</button>)}</nav>
     {c.categorias.map((k, i) => <section key={k.nombre} id={`cat-${i}`} className="pub-sec"><h2>{k.nombre}</h2>
-      {k.productos.map((p) => { const n = carrito[p.id]?.n ?? 0; return <div key={p.id} className={`pub-prod ${p.agotado ? 'agotado' : ''}`}>
-        <div className="grow"><b>{p.nombre}</b>{p.descripcion && <div className="muted">{p.descripcion}</div>}<div className="pub-precio">{p.agotado ? 'Agotado' : plata(p.precio)}</div></div>
-        {!p.agotado && (n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
-          : <button className="pub-add" aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button>)}
-      </div> })}
+      {FIRMA[k.nombre] && <span className="mv-sec-firma">{FIRMA[k.nombre]}</span>}
+      {agrupar(k.productos).map((f) => 'p' in f ? <div key={f.p.id} className={`pub-prod ${f.p.foto ? 'con-foto' : ''} ${f.p.agotado ? 'agotado' : ''}`}>
+        {f.p.foto && <img className="mv-foto" src={f.p.foto} alt="" loading="lazy" width={84} height={112} />}
+        <div className="grow"><b className="mv-nombre">{f.p.nombre}</b>
+          {(f.p.graduacion != null || f.p.ibu != null) && <div className="mv-datos">{f.p.graduacion != null && <span className="mv-tag"><span>{grad(f.p.graduacion)}</span></span>}{f.p.ibu != null && <span className="mv-tag"><span>IBU {f.p.ibu}</span></span>}</div>}
+          {f.p.descripcion && <div className="muted">{f.p.descripcion}</div>}
+          <div className="pub-precio">{f.p.agotado ? 'Agotado' : plata(f.p.precio)}</div></div>
+        {boton(f.p)}
+      </div> : <div key={f.titulo + f.items[0].p.id} className="pub-prod con-foto grupo">
+        <img className="mv-foto" src={f.foto} alt="" loading="lazy" width={84} height={112} />
+        <div className="grow"><b className="mv-nombre">{f.titulo}</b><span className="mv-sec-firma" style={{ fontSize: 18, margin: '2px 0 0' }}>y sus versiones</span>
+          <ul className="mv-versiones">{f.items.map(({ p, sub }) => <li key={p.id} className={p.agotado ? 'agotado' : ''}>
+            <span className="v">{sub}</span><span className="pub-precio">{p.agotado ? 'Agotado' : plata(p.precio)}</span>{boton(p, true)}</li>)}</ul></div>
+      </div>)}
     </section>)}
+    <p className="mv-lema">Que la noche nos encuentre dando vueltas…</p>
     <footer className="pub-fin"><div className="label">En pista</div><Grilla /></footer>
     <div style={{ height: 110 }} />
     <div className="pub-pie">
@@ -85,5 +152,5 @@ export default function Publico() {
         <p className="muted" style={{ fontSize: 13 }}>El mozo confirma el pedido antes de que salga. Se paga al final, en la mesa.</p></div>
       <div className="m-f"><span className="grow" /><button className="btn pri" disabled={ocupado} onClick={pedir}>{ocupado ? 'Enviando…' : 'Pedir'}</button></div>
     </div></div>}
-  </div>
+  </div></div>
 }

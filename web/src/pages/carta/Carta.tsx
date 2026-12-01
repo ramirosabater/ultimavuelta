@@ -47,7 +47,7 @@ export default function Carta() {
           <button className="btn sm ghost" onClick={() => setVentana({ c })}>Editar</button><button className="btn sm" onClick={() => setVentana({ p: null, cat: c.id })}>Agregar</button></div>
         {suyos.length ? <div className="tbl-wrap"><table><thead><tr><th>Producto</th><th className="r">Precio</th><th className="r">Costo</th><th>Estado</th><th /></tr></thead><tbody>
           {suyos.map((p) => { const co = costo(p.id); return <tr key={p.id} style={p.activo ? undefined : { opacity: 0.55 }}>
-            <td><b>{p.nombre}</b>{p.descripcion && <div className="muted" style={{ fontSize: 12 }}>{p.descripcion}</div>}</td>
+            <td>{p.foto && <img src={p.foto} alt="" width={30} height={40} style={{ float: 'left', marginRight: 8, borderRadius: 4, objectFit: 'cover' }} />}<b>{p.nombre}</b>{p.graduacion != null && <span className="muted" style={{ fontSize: 12 }}> · {String(p.graduacion).replace('.', ',')}%{p.ibu != null && ` · IBU ${p.ibu}`}</span>}{p.descripcion && <div className="muted" style={{ fontSize: 12 }}>{p.descripcion}</div>}</td>
             <td className="r mono">{plata(p.precio)}</td>
             <td className="r">{co != null ? <><span className="mono">{plata(co)}</span> {pillCosto(Number(p.precio) ? co / Number(p.precio) : null, objetivo)}</> : <span className="muted" style={{ fontSize: 12 }}>sin receta</span>}</td>
             <td>{!p.activo ? <Pill tono="warn">Pausado</Pill> : p.controla_stock ? (p.stock <= 0 ? <Pill tono="crit">Agotado</Pill> : <Pill tono={p.stock <= p.stock_min ? 'warn' : 'ok'}>{num(p.stock)} u.</Pill>) : <Pill tono="ok">En carta</Pill>}</td>
@@ -63,14 +63,17 @@ export default function Carta() {
 
 function ProductoForm({ prod, cats, catInicial, onCerrar, onListo }: { prod: Producto | null; cats: Categoria[]; catInicial?: number; onCerrar: () => void; onListo: () => void }) {
   const c0 = cats.find((c) => c.id === (prod?.categoria_id ?? catInicial)) ?? cats[0]
-  const [f, setF] = useState({ nombre: prod?.nombre ?? '', descripcion: prod?.descripcion ?? '', categoria_id: String(c0?.id ?? ''), precio: String(prod?.precio ?? ''), estacion: (prod?.estacion ?? c0?.estacion ?? 'cocina') as Estacion, controla_stock: prod?.controla_stock ?? false, stock_min: String(prod?.stock_min ?? 0), orden: String(prod?.orden ?? 0) })
+  const [f, setF] = useState({ nombre: prod?.nombre ?? '', descripcion: prod?.descripcion ?? '', categoria_id: String(c0?.id ?? ''), precio: String(prod?.precio ?? ''), estacion: (prod?.estacion ?? c0?.estacion ?? 'cocina') as Estacion, controla_stock: prod?.controla_stock ?? false, stock_min: String(prod?.stock_min ?? 0), orden: String(prod?.orden ?? 0), graduacion: prod?.graduacion != null ? String(prod.graduacion) : '', ibu: prod?.ibu != null ? String(prod.ibu) : '' })
   const [err, setErr] = useState('')
   const { correr, ocupado } = useAccion()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   async function guardar() {
     if (!f.nombre.trim()) { setErr('Poné el nombre.'); return }
     if (!(Number(f.precio) >= 0) || f.precio === '') { setErr('Poné el precio.'); return }
-    const fila = { nombre: f.nombre.trim(), descripcion: f.descripcion.trim() || null, categoria_id: Number(f.categoria_id), precio: Number(f.precio), estacion: f.estacion, controla_stock: f.controla_stock, stock_min: Number(f.stock_min) || 0, orden: Number(f.orden) || 0 }
+    if (f.estacion === 'barra' && f.graduacion.trim() && !(Number(f.graduacion.replace(',', '.')) >= 0 && Number(f.graduacion.replace(',', '.')) <= 80)) { setErr('La graduación va de 0 a 80 %.'); return }
+    if (f.estacion === 'barra' && f.ibu.trim() && !(Number(f.ibu) >= 0 && Number(f.ibu) <= 150)) { setErr('El IBU va de 0 a 150.'); return }
+    const fila = { nombre: f.nombre.trim(), descripcion: f.descripcion.trim() || null, categoria_id: Number(f.categoria_id), precio: Number(f.precio), estacion: f.estacion, controla_stock: f.controla_stock, stock_min: Number(f.stock_min) || 0, orden: Number(f.orden) || 0,
+      graduacion: f.estacion === 'barra' && f.graduacion.trim() !== '' ? Number(f.graduacion.replace(',', '.')) : null, ibu: f.estacion === 'barra' && f.ibu.trim() !== '' ? Math.round(Number(f.ibu)) : null }
     if (await correr(async () => { const { error } = prod ? await supabase.from('productos').update(fila).eq('id', prod.id) : await supabase.from('productos').insert(fila); if (error) throw new Error(error.message) }, 'Producto guardado')) onListo()
   }
   async function borrar() {
@@ -89,6 +92,10 @@ function ProductoForm({ prod, cats, catInicial, onCerrar, onListo }: { prod: Pro
       <label className="campo">Se prepara en<select id="pr-est" value={f.estacion} onChange={set('estacion')}><option value="cocina">Cocina</option><option value="barra">Bebidas</option></select></label>
       <label className="campo">Orden en la carta<input id="pr-orden" type="number" inputMode="numeric" value={f.orden} onChange={set('orden')} /></label>
     </div>
+    {f.estacion === 'barra' && <div className="two">
+      <label className="campo">Graduación (% alcohol, opcional)<input id="pr-grad" inputMode="decimal" value={f.graduacion} onChange={set('graduacion')} placeholder="7" /></label>
+      <label className="campo">IBU (amargor, solo cervezas)<input id="pr-ibu" type="number" min={0} max={150} inputMode="numeric" value={f.ibu} onChange={set('ibu')} placeholder="22" /></label>
+    </div>}
     <label className="check"><input type="checkbox" id="pr-stock" checked={f.controla_stock} onChange={(e) => setF({ ...f, controla_stock: e.target.checked })} /> Se cuenta por unidad (botellas, latas, porrones)</label>
     {f.controla_stock && <label className="campo" style={{ marginTop: 8 }}>Avisar cuando queden menos de<input id="pr-min" type="number" min={0} inputMode="numeric" value={f.stock_min} onChange={set('stock_min')} /></label>}
     <p className="muted" style={{ fontSize: 13 }}>Lo que lleva (para el costo y el stock) se carga en Stock → Recetas y costos.</p>

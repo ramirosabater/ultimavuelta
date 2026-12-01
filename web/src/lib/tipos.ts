@@ -11,6 +11,7 @@ export interface Categoria { id: number; nombre: string; estacion: Estacion; ord
 export interface Producto {
   id: number; nombre: string; descripcion: string | null; categoria_id: number; precio: number; estacion: Estacion
   activo: boolean; controla_stock: boolean; stock: number; stock_min: number; orden: number
+  foto?: string | null; graduacion?: number | null; ibu?: number | null
 }
 export interface Proveedor {
   id: number; nombre: string; rubro: string | null; cuit: string | null; contacto: string | null; telefono: string | null

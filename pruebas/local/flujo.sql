@@ -452,4 +452,19 @@ reset uv.sin_registro;
   select 1/0 as los_datos_de_prueba_se_anotan;
 \endif
 select format('   registro: %s movimientos, %s importantes', count(*), count(*) filter (where importante)) from registro;
+\echo '18. Fotos, graduación e IBU en la carta del QR'
+update productos set foto = '/carta/ipa-americana.webp', graduacion = 5.8, ibu = 35 where nombre = 'Pinta IPA tirada';
+select token as t18 from mesas where numero = 2 \gset
+set role anon;
+select (select x->>'foto' = '/carta/ipa-americana.webp' and (x->>'graduacion')::numeric = 5.8 and (x->>'ibu')::int = 35
+        from jsonb_array_elements(carta_publica(:'t18')->'categorias') c, jsonb_array_elements(c->'productos') x where x->>'nombre' = 'Pinta IPA tirada') as qr_ok \gset
+reset role;
+\if :qr_ok
+\else
+  select 1/0 as la_carta_del_qr_no_manda_la_foto;
+\endif
+do $$ begin
+  begin update productos set ibu = 400 where nombre = 'Pinta IPA tirada'; raise exception 'dejó un IBU de 400';
+  exception when check_violation then null; end;
+end $$;
 \echo 'TODO BIEN'

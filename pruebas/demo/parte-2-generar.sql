@@ -89,9 +89,9 @@ begin
   left join (values ('Pizza muzzarella', 2.6), ('Fugazzeta', 1.6), ('Napolitana', 1.8), ('Pizza especial', 1.4), ('Pizza rúcula y crudo', 1.3),
                     ('Hamburguesa cheddar y panceta', 2.6), ('Cheeseburger', 2.0), ('Hamburguesa clásica', 1.5), ('Sándwich de milanesa de carne', 1.8),
                     ('Sándwich de milanesa de pollo', 1.2), ('Empanada de carne', 2.2), ('Tiras de pollo crocantes', 1.5), ('Aros de cebolla', 1.3),
-                    ('Papas cheddar, panceta y verdeo', 2.5), ('Papas bravas', 1.5), ('Fernet con cola', 4.0), ('Pinta rubia tirada', 4.0),
-                    ('Pinta IPA tirada', 2.5), ('Gin tonic', 2.0), ('Gaseosa', 2.2), ('Agua mineral', 1.5), ('Copa de Malbec', 1.5),
-                    ('Botella Malbec de la casa', 1.0), ('Aperol spritz', 1.2), ('Porrón 1 L', 1.5)) w(nombre, peso) on w.nombre = p.nombre
+                    ('Papas cheddar, panceta y verdeo', 2.5), ('Papas bravas', 1.5), ('Fernet', 4.0), ('Pilsen Lager', 3.0),
+                    ('IPA Americana', 2.0), ('Session IPA', 1.8), ('Doble NEIPA', 1.0), ('Honey', 1.0), ('Gin tonic pepino', 1.6), ('Gin tonic frutos rojos', 1.0), ('Negroni', 1.0), ('Gaseosa', 2.2), ('Agua mineral', 1.5), ('Copa de Malbec', 1.5),
+                    ('Botella Malbec de la casa', 1.0), ('Aperol spritz', 1.2), ('García batido', 1.0)) w(nombre, peso) on w.nombre = p.nombre
   where (p.activo or p.categoria_id = v_cat_pdd) and p.precio > 0;
   v_pdds := (select array_agg(producto_id order by producto_id) from pesos where grupo = 'dia');
   create temp table items_t (producto_id bigint, cantidad int) on commit drop;
@@ -224,7 +224,7 @@ begin
   -- ------------------------------------------------------------- mermas
   for r in select * from (values ('Lechuga', 0.6, 'Vencido o en mal estado', null), ('Tomate', 0.8, 'Vencido o en mal estado', null),
       ('Carne picada', 0.36, 'Se quemó o salió mal', 'Dos medallones pasados'), ('Muzzarella', 0.4, 'Devolución del cliente', 'Pizza mal cortada, se hizo otra'),
-      ('Pan de hamburguesa', 6, 'Sobrante del día', null), ('Cerveza rubia', 3, 'Rotura o derrame', 'Cambio de barril'), ('Hielo', 5, 'Otro', 'Se derritió en la heladera'),
+      ('Pan de hamburguesa', 6, 'Sobrante del día', null), ('Cerveza Pilsen Lager', 3, 'Rotura o derrame', 'Cambio de barril'), ('Hielo', 5, 'Otro', 'Se derritió en la heladera'),
       ('Papas', 1.5, 'Vencido o en mal estado', 'Brotadas'), ('Fernet', 350, 'Rotura o derrame', 'Se cayó una botella abierta'), ('Crema', 0.5, 'Vencido o en mal estado', null),
       ('Rúcula', 0.2, 'Vencido o en mal estado', 'Se marchitó'), ('Lechuga', 0.4, 'Sobrante del día', null)) v(ins, cant, motivo, nota) loop
     select id, costo into v_p, v_tot from insumos where nombre = r.ins;

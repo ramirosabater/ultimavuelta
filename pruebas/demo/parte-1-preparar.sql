@@ -6,7 +6,7 @@
 --
 --   Se pega una vez en Supabase → SQL Editor → Run.
 --   Para sacar todo: 6-borrar-datos-de-prueba.sql (deja la base como estaba antes).
---   Antes tienen que estar pegadas las actualizaciones 01 a 07.
+--   Antes tienen que estar pegadas las actualizaciones 01 a 11.
 -- =====================================================================
 
 -- Lo que hace este archivo no se anota en el registro
@@ -16,8 +16,9 @@ do $$ begin
   if to_regclass('public.reservas') is null or to_regclass('public.facturas') is null
      or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'tickets' and column_name = 'sin_factura')
      or to_regprocedure('public.anular_compra(bigint)') is null or to_regclass('public.ticket_pagos') is null
-     or to_regclass('public.platos_semana') is null or to_regclass('public.gastos_fijos') is null or to_regprocedure('public.tablero_mesas(date,date,jsonb)') is null then
-    raise exception 'Antes de cargar los datos de prueba pegá las actualizaciones 01 a 09 (carpeta actualizaciones).';
+     or to_regclass('public.platos_semana') is null or to_regclass('public.gastos_fijos') is null or to_regprocedure('public.tablero_mesas(date,date,jsonb)') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'productos' and column_name = 'graduacion') then
+    raise exception 'Antes de cargar los datos de prueba pegá las actualizaciones 01 a 11 (carpeta actualizaciones).';
   end if;
   if to_regclass('public.datos_prueba') is not null then
     raise exception 'Los datos de prueba ya están cargados. Para cargarlos de nuevo, primero corré 6-borrar-datos-de-prueba.sql.';
