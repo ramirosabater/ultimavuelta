@@ -91,7 +91,7 @@ begin
                     ('Sándwich de milanesa de pollo', 1.2), ('Empanada de carne', 2.2), ('Tiras de pollo crocantes', 1.5), ('Aros de cebolla', 1.3),
                     ('Papas cheddar, panceta y verdeo', 2.5), ('Papas bravas', 1.5), ('Fernet', 4.0), ('Pilsen Lager', 3.0),
                     ('IPA Americana', 2.0), ('Session IPA', 1.8), ('Doble NEIPA', 1.0), ('Honey', 1.0), ('Gin tonic pepino', 1.6), ('Gin tonic frutos rojos', 1.0), ('Negroni', 1.0), ('Gaseosa', 2.2), ('Agua mineral', 1.5), ('Copa de Malbec', 1.5),
-                    ('Botella Malbec de la casa', 1.0), ('Aperol spritz', 1.2), ('García batido', 1.0)) w(nombre, peso) on w.nombre = p.nombre
+                    ('Botella Malbec de la casa', 1.0), ('Aperol spritz', 1.2), ('Gancia batido', 1.0)) w(nombre, peso) on w.nombre = p.nombre
   where (p.activo or p.categoria_id = v_cat_pdd) and p.precio > 0;
   v_pdds := (select array_agg(producto_id order by producto_id) from pesos where grupo = 'dia');
   create temp table items_t (producto_id bigint, cantidad int) on commit drop;

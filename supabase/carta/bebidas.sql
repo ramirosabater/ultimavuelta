@@ -1,7 +1,7 @@
 -- ---------------------------------------------------------------------
 -- Tragos y cervezas artesanales (la carta de bebidas del local, 01/12)
 --   Los precios son ESTIMADOS hasta que pasen los reales (Carta y QR → Carta).
---   Las recetas son estimadas; el García batido queda sin receta hasta saber qué lleva.
+--   Las recetas son estimadas. Cervezas: pinta de 0,5 L; el barril de cada una se ajusta en Stock → Artículos ("Se compra de a").
 --   Se puede correr más de una vez: lo que ya está lo respeta.
 -- ---------------------------------------------------------------------
 
@@ -11,6 +11,8 @@ update productos set nombre = 'Gin tonic pepino' where nombre = 'Gin tonic' and 
 update productos set nombre = 'Pilsen Lager' where nombre = 'Pinta rubia tirada' and not exists (select 1 from productos where nombre = 'Pilsen Lager');
 update productos set nombre = 'IPA Americana' where nombre = 'Pinta IPA tirada' and not exists (select 1 from productos where nombre = 'IPA Americana');
 update productos set activo = false where nombre = 'Porrón 1 L';
+update productos set nombre = 'Gancia batido' where nombre = 'García batido' and not exists (select 1 from productos where nombre = 'Gancia batido');
+update productos set nombre = 'Cynar' where nombre = 'Cinar' and not exists (select 1 from productos where nombre = 'Cynar');
 update insumos set nombre = 'Cerveza Pilsen Lager' where nombre = 'Cerveza rubia' and not exists (select 1 from insumos where nombre = 'Cerveza Pilsen Lager');
 update insumos set nombre = 'Cerveza IPA Americana' where nombre = 'Cerveza IPA' and not exists (select 1 from insumos where nombre = 'Cerveza IPA Americana');
 
@@ -24,14 +26,14 @@ on conflict (nombre) do nothing;
 insert into insumos (nombre, unidad, cantidad, minimo, costo, merma_pct, pack, pack_nombre, proveedor_id)
 select x.nombre, x.unidad, 0, x.minimo, x.costo, x.merma, x.pack, x.pack_nombre, (select id from proveedores where nombre = x.prov)
 from (values
-  ('Cerveza Doble NEIPA', 'L', 20, 3800, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza Session IPA', 'L', 20, 2900, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza Pilsen Lager', 'L', 30, 2400, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza IPA Americana', 'L', 20, 3100, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza NEIPA Canábica', 'L', 20, 3500, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza Raw NEIPA', 'L', 20, 3500, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza Pastry Stout', 'L', 20, 4000, 5, 50, 'barril', 'Cervecería'),
-  ('Cerveza Honey', 'L', 20, 3000, 5, 50, 'barril', 'Cervecería'),
+  ('Cerveza Doble NEIPA', 'L', 20, 3800, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza Session IPA', 'L', 20, 2900, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza Pilsen Lager', 'L', 30, 2400, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza IPA Americana', 'L', 20, 3100, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza NEIPA Canábica', 'L', 20, 3500, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza Raw NEIPA', 'L', 20, 3500, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza Pastry Stout', 'L', 20, 4000, 5, 20, 'barril', 'Cervecería'),
+  ('Cerveza Honey', 'L', 20, 3000, 5, 20, 'barril', 'Cervecería'),
   ('Hielo', 'kg', 10, 500, 0, 15, 'bolsa', 'Distribuidora'),
   ('Fernet', 'ml', 1500, 20, 0, 750, 'botella', 'Distribuidora'),
   ('Cola', 'ml', 4000, 2.2, 0, 2250, 'botella 2,25 L', 'Distribuidora'),
@@ -41,6 +43,7 @@ from (values
   ('Espumante', 'ml', 1500, 10, 0, 750, 'botella', 'Distribuidora'),
   ('Ron blanco', 'ml', 750, 16, 0, 750, 'botella', 'Distribuidora'),
   ('Campari', 'ml', 750, 18, 0, 750, 'botella', 'Distribuidora'),
+  ('Gancia', 'ml', 950, 8, 0, 950, 'botella', 'Distribuidora'),
   ('Vermut rojo', 'ml', 1000, 9, 0, 1000, 'botella', 'Distribuidora'),
   ('Cynar', 'ml', 750, 12, 0, 750, 'botella', 'Distribuidora'),
   ('Gaseosa de pomelo', 'ml', 4500, 2, 0, 2250, 'botella 2,25 L', 'Distribuidora'),
@@ -62,7 +65,7 @@ drop table if exists bebidas_carta;
 create temp table bebidas_carta (nombre text, descr text, cat text, precio numeric, orden int, foto text, grad numeric, ibu int);
 insert into bebidas_carta values
   ('Negroni', 'Equilibrio perfecto entre gin, campari y vermut.', 'Tragos', 9500, 1, '/carta/negroni.webp', null, null),
-  ('García batido', 'Suave, dulce y cremoso. El infaltable de la casa.', 'Tragos', 8000, 2, '/carta/garcia-batido.webp', null, null),
+  ('Gancia batido', 'Suave, dulce y cremoso. El infaltable de la casa.', 'Tragos', 8000, 2, '/carta/gancia-batido.webp', null, null),
   ('Gin tonic pepino', 'El clásico con rodajas de pepino.', 'Tragos', 9000, 3, '/carta/gin-tonic.webp', null, null),
   ('Gin tonic naranja', 'Con rodajas de naranja.', 'Tragos', 9000, 4, '/carta/gin-tonic.webp', null, null),
   ('Gin tonic lima', 'Con lima, bien cítrico.', 'Tragos', 9000, 5, '/carta/gin-tonic.webp', null, null),
@@ -71,7 +74,7 @@ insert into bebidas_carta values
   ('Campari', 'Intenso, amargo y con carácter.', 'Tragos', 7500, 8, '/carta/campari.webp', null, null),
   ('Daiquiri', 'Clásico y refrescante, con el sabor intenso de la frutilla.', 'Tragos', 9000, 9, '/carta/daiquiri.webp', null, null),
   ('Mojito', 'Ron, menta, lima y mucha frescura.', 'Tragos', 8500, 10, '/carta/mojito.webp', null, null),
-  ('Cinar', 'Refrescante, herbal y bien distinto.', 'Tragos', 7500, 11, '/carta/cinar.webp', null, null),
+  ('Cynar', 'Con pomelo. Refrescante, herbal y bien distinto.', 'Tragos', 7500, 11, '/carta/cinar.webp', null, null),
   ('Fernet', 'El clásico de siempre, como tiene que ser.', 'Tragos', 7500, 12, '/carta/fernet.webp', null, null),
 
   ('Doble NEIPA', 'Intensa y jugosa, de cuerpo sedoso y apariencia turbia. Aromas a frutas tropicales, cítricos y algo de resina. Más potencia alcohólica y de lúpulo que una NEIPA clásica, manteniendo su carácter suave y cremoso.', 'Cervezas', 7500, 1, '/carta/doble-neipa.webp', 7, null),
@@ -112,7 +115,8 @@ from (values
   ('Campari', 'Campari', 60), ('Campari', 'Jugo de naranja', 150), ('Campari', 'Naranjas', 0.15), ('Campari', 'Hielo', 0.2),
   ('Daiquiri', 'Ron blanco', 60), ('Daiquiri', 'Frutillas', 0.12), ('Daiquiri', 'Limones', 0.5), ('Daiquiri', 'Azúcar', 0.02), ('Daiquiri', 'Hielo', 0.2),
   ('Mojito', 'Ron blanco', 60), ('Mojito', 'Menta', 0.15), ('Mojito', 'Limas', 0.5), ('Mojito', 'Azúcar', 0.02), ('Mojito', 'Soda', 60), ('Mojito', 'Hielo', 0.25),
-  ('Cinar', 'Cynar', 60), ('Cinar', 'Gaseosa de pomelo', 200), ('Cinar', 'Naranjas', 0.15), ('Cinar', 'Hielo', 0.2),
+  ('Cynar', 'Cynar', 60), ('Cynar', 'Gaseosa de pomelo', 200), ('Cynar', 'Naranjas', 0.15), ('Cynar', 'Hielo', 0.2),
+  ('Gancia batido', 'Gancia', 90), ('Gancia batido', 'Limones', 1), ('Gancia batido', 'Azúcar', 0.02), ('Gancia batido', 'Hielo', 0.25),
   ('Fernet', 'Fernet', 70), ('Fernet', 'Cola', 230), ('Fernet', 'Hielo', 0.2),
   ('Doble NEIPA', 'Cerveza Doble NEIPA', 0.5), ('Session IPA', 'Cerveza Session IPA', 0.5), ('Pilsen Lager', 'Cerveza Pilsen Lager', 0.5),
   ('IPA Americana', 'Cerveza IPA Americana', 0.5), ('NEIPA Canábica', 'Cerveza NEIPA Canábica', 0.5), ('Raw NEIPA', 'Cerveza Raw NEIPA', 0.5),
@@ -120,6 +124,9 @@ from (values
 ) as x(prod, ins, cant)
 join productos p on p.nombre = x.prod join insumos i on i.nombre = x.ins
 on conflict do nothing;
+
+-- Barril: arranca en 20 L para todas (cada cerveza tiene el suyo: se cambia en Stock → Artículos → "Se compra de a")
+update insumos set pack = 20 where nombre like 'Cerveza %' and unidad = 'L' and pack = 50;
 
 -- Las cervezas toman el rinde de la tabla de referencia (espuma, purga y cambio de barril)
 update insumos i set referencia_id = r.id
