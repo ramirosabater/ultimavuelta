@@ -28,8 +28,20 @@ function cargar() {
 
 export interface CaptchaRef { reiniciar: () => void }
 
+/** Qué quiere decir el código de error de Turnstile. config: es un problema de configuración (no del que entra). */
+export function explicarError(codigo: string): { msg: string; config: boolean } {
+  const c = String(codigo || '')
+  const h = window.location.hostname
+  if (/^1101(00|10)/.test(c) || /^4000(20|70)/.test(c)) return { config: true, msg: `La clave del sitio de Cloudflare no es válida (código ${c}). En Netlify, revisá que VITE_TURNSTILE_SITE_KEY tenga la "Site Key" (no la Secret) y volvé a publicar.` }
+  if (/^1102/.test(c)) return { config: true, msg: `Cloudflare no tiene autorizado este sitio (código ${c}). En Cloudflare → Turnstile → el widget → Hostname Management, agregá ${h}.` }
+  if (/^1105/.test(c)) return { config: false, msg: `Este navegador es muy viejo para la verificación (código ${c}). Actualizalo o probá con otro.` }
+  if (/^2005/.test(c)) return { config: false, msg: `No se pudo cargar el cuadrito de verificación (código ${c}). Si hay un bloqueador de anuncios o un antivirus que filtra páginas, probá desactivarlo para este sitio.` }
+  if (/^(3|6)\d{5}/.test(c)) return { config: false, msg: `Cloudflare no pudo verificar este navegador (código ${c}). Tocá "Reintentar"; si sigue, probá en una ventana de incógnito o en otro navegador.` }
+  return { config: false, msg: `La verificación falló${c ? ` (código ${c})` : ''}. Tocá "Reintentar".` }
+}
+
 /** El cuadrito de verificación. onToken recibe el código (o '' si venció o falló). */
-export const Captcha = forwardRef<CaptchaRef, { onToken: (t: string) => void; onError?: (m: string) => void }>(function Captcha({ onToken, onError }, ref) {
+export const Captcha = forwardRef<CaptchaRef, { onToken: (t: string) => void; onError?: (m: string, config: boolean) => void }>(function Captcha({ onToken, onError }, ref) {
   const caja = useRef<HTMLDivElement>(null)
   const id = useRef<string | null>(null)
   const cb = useRef({ onToken, onError })
@@ -45,9 +57,10 @@ export const Captcha = forwardRef<CaptchaRef, { onToken: (t: string) => void; on
         callback: (t: string) => cb.current.onToken(t),
         'expired-callback': () => cb.current.onToken(''),
         'timeout-callback': () => cb.current.onToken(''),
-        'error-callback': () => { cb.current.onToken(''); cb.current.onError?.('La verificación falló. Probá de nuevo.') },
+        'error-callback': (codigo: string) => { cb.current.onToken(''); const e = explicarError(codigo); cb.current.onError?.(e.msg, e.config); return true },
+        'retry': 'never',
       })
-    }).catch((e: Error) => cb.current.onError?.(e.message))
+    }).catch((e: Error) => cb.current.onError?.(e.message, false))
     return () => { vivo = false; if (id.current && window.turnstile) window.turnstile.remove(id.current); id.current = null }
   }, [])
   if (!CLAVE_CAPTCHA) return null

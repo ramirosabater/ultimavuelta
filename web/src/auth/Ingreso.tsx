@@ -12,16 +12,19 @@ export default function Ingreso() {
   const [enviando, setEnviando] = useState(false)
   const [token, setToken] = useState('')
   const captcha = useRef<CaptchaRef>(null)
+  // Si la verificación falla: el motivo, para reintentar, y si es de configuración no se traba la entrada
+  const [errCaptcha, setErrCaptcha] = useState<{ msg: string; config: boolean } | null>(null)
+  const [vuelta, setVuelta] = useState(0)
   // Después de 5 intentos fallidos seguidos, hay que esperar un minuto
   const [fallos, setFallos] = useState(0)
   const [esperaHasta, setEsperaHasta] = useState(0)
   const [, setTic] = useState(0)
   useEffect(() => { if (!esperaHasta) return; const t = window.setInterval(() => { if (Date.now() >= esperaHasta) { setEsperaHasta(0); setFallos(0) } setTic((x) => x + 1) }, 1000); return () => window.clearInterval(t) }, [esperaHasta])
   const faltan = esperaHasta ? Math.max(0, Math.ceil((esperaHasta - Date.now()) / 1000)) : 0
-  const sinVerificar = !!CLAVE_CAPTCHA && !token
+  const sinVerificar = !!CLAVE_CAPTCHA && !token && !errCaptcha?.config
 
   const traducir = (m: string) => m === 'Invalid login credentials' ? 'El mail o la contraseña no coinciden.'
-    : /captcha/i.test(m) ? 'Falta la verificación "no soy un robot" o venció. Marcala de nuevo.'
+    : /captcha/i.test(m) ? (errCaptcha?.config ? 'Supabase pide la verificación "no soy un robot", pero el cuadrito de Cloudflare no anda (ver el motivo arriba). Hasta arreglarlo, se puede apagar en Supabase → Authentication → Attack Protection.' : 'Falta la verificación "no soy un robot" o venció. Marcala de nuevo.')
     : /rate limit|too many/i.test(m) ? 'Demasiados intentos. Esperá unos minutos y probá de nuevo.' : m
 
   async function entrar(e: FormEvent) {
@@ -29,7 +32,7 @@ export default function Ingreso() {
     if (faltan) return
     if (sinVerificar) { setError('Marcá "no soy un robot" antes de entrar.'); return }
     setError(''); setAviso(''); setEnviando(true)
-    const { error } = await supabase.auth.signInWithPassword({ email, password: clave, options: CLAVE_CAPTCHA ? { captchaToken: token } : undefined })
+    const { error } = await supabase.auth.signInWithPassword({ email, password: clave, options: CLAVE_CAPTCHA && token ? { captchaToken: token } : undefined })
     setEnviando(false)
     captcha.current?.reiniciar()   // cada verificación sirve una sola vez
     if (error) {
@@ -42,7 +45,7 @@ export default function Ingreso() {
     if (!email) { setError('Escribí tu mail y volvé a tocar "Olvidé mi contraseña".'); return }
     if (sinVerificar) { setError('Marcá "no soy un robot" y volvé a tocar "Olvidé mi contraseña".'); return }
     setError('')
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/elegir-clave', ...(CLAVE_CAPTCHA ? { captchaToken: token } : {}) })
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/elegir-clave', ...(CLAVE_CAPTCHA && token ? { captchaToken: token } : {}) })
     captcha.current?.reiniciar()
     if (error) setError(traducir(error.message))
     else setAviso('Te mandamos un mail para elegir una contraseña nueva.')
@@ -62,7 +65,9 @@ export default function Ingreso() {
         <label className="campo">Contraseña
           <input type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} />
         </label>
-        <Captcha ref={captcha} onToken={setToken} onError={setError} />
+        <Captcha key={vuelta} ref={captcha} onToken={(t) => { setToken(t); if (t) setErrCaptcha(null) }} onError={(msg, config) => setErrCaptcha({ msg, config })} />
+        {errCaptcha && <div className="aviso warn" role="alert" style={{ fontSize: 13 }}>{errCaptcha.msg}
+          <div style={{ marginTop: 6 }}><button type="button" className="btn sm" onClick={() => { setErrCaptcha(null); setToken(''); setVuelta((v) => v + 1) }}>Reintentar</button></div></div>}
         {error && <div className="aviso bad" role="alert">{error}</div>}
         {aviso && <div className="aviso ok" role="status">{aviso}</div>}
         {faltan > 0 && <div className="aviso warn" role="status">Muchos intentos fallidos. Esperá {faltan} segundos para probar de nuevo, o tocá "Olvidé mi contraseña".</div>}
