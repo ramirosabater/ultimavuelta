@@ -35,6 +35,7 @@ export interface Mesa {
   abierta: string | null; comensales: number | null; mozo_id: string | null
   tipo: TipoCuenta; nombre: string | null; telefono: string | null; direccion: string | null; temporal: boolean
   junta_con?: number | null
+  flexible?: boolean   // se habilita las noches que se usa (guardada = activa en false)
 }
 /** mesa: una mesa del salón · el resto: cuentas sin mesa (se apagan al cobrarlas) */
 export type TipoCuenta = 'mesa' | 'llevar' | 'delivery' | 'barra' | 'aparte'

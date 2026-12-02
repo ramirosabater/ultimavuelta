@@ -36,7 +36,9 @@ export default function Mesas() {
   const { gestion } = useAuth()
   const { datos, recargar, error } = useConsulta(async () => {
     const [mesas, pedidos, llamados, reservas] = await Promise.all([
-      tabla<Mesa[]>(supabase.from('mesas').select('*').eq('activa', true).order('numero')),
+      // Las activas y, para gestión, las flexibles guardadas (para habilitarlas desde acá). Sin la actualización 16, solo las activas.
+      supabase.from('mesas').select('*').or(gestion ? 'activa.eq.true,and(flexible.eq.true,temporal.eq.false)' : 'activa.eq.true').order('numero')
+        .then(async (r) => (r.error ? tabla<Mesa[]>(supabase.from('mesas').select('*').eq('activa', true).order('numero')) : (r.data ?? []) as Mesa[])),
       tabla<Pedido[]>(supabase.from('pedidos').select('*, pedido_items(*)').is('ticket_id', null).order('creado')),
       tabla<Llamado[]>(supabase.from('llamados').select('*').order('creado')),
       tabla<Reserva[]>(supabase.from('reservas').select('*').eq('fecha', jornada()).in('estado', ['pendiente', 'confirmada']).order('hora')),
@@ -57,7 +59,10 @@ export default function Mesas() {
 
   if (error) return <div className="aviso bad">{error}</div>
   if (!datos) return <p className="cargando">Cargando el salón…</p>
-  const { mesas, pedidos, llamados, nombres, reservas } = datos
+  const { pedidos, llamados, nombres, reservas } = datos
+  const mesas = datos.mesas.filter((m) => m.activa), guardadas = datos.mesas.filter((m) => !m.activa && m.flexible)
+  const habilitar = (m: Mesa, si: boolean) => accion(async () => { const { error: e } = await supabase.from('mesas').update({ activa: si }).eq('id', m.id); if (e) throw new Error(e.message) },
+    si ? `Mesa ${m.numero} habilitada` : `Mesa ${m.numero} guardada`)
   // Reservas de esta noche que todavía no llegaron (las muy atrasadas, más de 1 h, no se muestran acá)
   const porLlegar = reservas.filter((r) => momentoReserva(r).getTime() > Date.now() - 60 * 60000)
   const proxima = porLlegar[0]
@@ -142,12 +147,15 @@ export default function Mesas() {
           {sueltas.length ? <div className="grid-mesas sueltas">{sueltas.map((m) => tarjeta(m))}</div>
             : <p className="sector-vacio">Los que están en la barra (parados o sentados), para llevar y delivery. Se abren con “＋ Cuenta en la barra”.</p>}
         </section>
-        {(['adentro', 'afuera'] as const).map((s) => { const ms = fijas.filter((m) => sectorDe(m) === s); if (!ms.length) return null
+        {(['adentro', 'afuera'] as const).map((s) => { const ms = fijas.filter((m) => sectorDe(m) === s), gs = guardadas.filter((m) => sectorDe(m) === s); if (!ms.length && !gs.length) return null
           const oc = ms.filter((m) => m.estado !== 'libre').length
           return <section key={s} className={`sector sector-${s}`} aria-label={s === 'adentro' ? 'Mesas de adentro' : 'Mesas de afuera'}>
             <div className="sector-cab"><span className="sector-ico" aria-hidden="true">{s === 'adentro' ? '🏠' : '☀️'}</span><h2>{s === 'adentro' ? 'Adentro' : 'Afuera'}</h2>
               <span className="sector-n">{oc} de {ms.length} ocupadas</span></div>
-            <div className="grid-mesas" data-ayuda={s === 'adentro' ? 'mesas' : undefined}>{ms.map((m) => tarjeta(m))}</div>
+            {ms.length > 0 ? <div className="grid-mesas" data-ayuda={s === 'adentro' ? 'mesas' : undefined}>{ms.map((m) => tarjeta(m))}</div>
+              : <p className="sector-vacio">Hoy no hay mesas habilitadas acá.</p>}
+            {gs.length > 0 && <div className="guardadas"><span className="muted">Guardadas:</span>{gs.map((m) => <button key={m.id} className="chip" disabled={ocupado} title={`Habilitar la mesa ${m.numero} para hoy`} onClick={() => habilitar(m, true)}>＋ Mesa {m.numero}</button>)}
+              <small className="muted">Tocá una para habilitarla hoy.</small></div>}
           </section> })}
         {gestion && fijas.length > 0 && !fijas.some((m) => sectorDe(m) === 'afuera') && <p className="muted" style={{ fontSize: 13, margin: '-4px 0 10px' }}>¿Hay mesas afuera? Marcalas en <Link to="/carta/mesas">Carta y QR → Mesas y QR</Link> y aparecen en su propio bloque.</p>}
         <div className="circuito" aria-label="El circuito de la mesa">{CIRCUITO.map((c, i) => <span key={c} className={`etapa-${i + 1}`}><b>{i + 1}</b>{c}</span>)}</div>
@@ -187,7 +195,8 @@ export default function Mesas() {
 
         <div className="actions">
           {mesa.estado === 'libre' ? <><button className="btn pri" onClick={() => setVentana({ tipo: 'abrir', mesa })}>Abrir mesa</button>
-            <button className="btn" data-ayuda="juntar" onClick={() => setVentana({ tipo: 'juntar', mesa })}>Juntar con otras mesas</button></> : <>
+            <button className="btn" data-ayuda="juntar" onClick={() => setVentana({ tipo: 'juntar', mesa })}>Juntar con otras mesas</button>
+            {gestion && mesa.flexible && !mesa.junta_con && <button className="btn ghost" disabled={ocupado} title="No se usa hoy: deja de aparecer y su QR no anda hasta que la habilites" onClick={async () => { await habilitar(mesa, false); setSel(null) }}>Guardar mesa (no se usa hoy)</button>}</> : <>
             <button className="btn pri" onClick={() => setVentana({ tipo: 'pedido', mesa })}>Agregar pedido</button>
             {mesa.estado !== 'cuenta' && <button className="btn" disabled={ocupado} onClick={() => accion(() => rpc('pedir_cuenta', { p_mesa: mesa.id }), `${etiquetaMesa(mesa)} pidió la cuenta`)}>Pidió la cuenta</button>}
             {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" onClick={() => setVentana({ tipo: 'cobrar', mesa })}>Cobrar</button>}

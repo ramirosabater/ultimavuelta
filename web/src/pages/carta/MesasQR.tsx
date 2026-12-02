@@ -27,7 +27,8 @@ export default function MesasQR() {
   if (d.error) return <div className="aviso bad">{d.error}</div>
   if (!d.datos) return <><SubNavCarta /><p className="cargando">Cargando mesas…</p></>
   const { mesas, local } = d.datos
-  const activas = mesas.filter((m) => m.activa)
+  const activas = mesas.filter((m) => m.activa || m.flexible)   // las flexibles guardadas conservan su QR
+  const cambiar = (m: Mesa, fila: Partial<Mesa>, ok: string) => correr(async () => { const { error } = await supabase.from('mesas').update(fila).eq('id', m.id); if (error) throw new Error(/flexible/.test(error.message) ? 'Falta pegar en Supabase la actualización 16-mesas-flexibles.sql.' : error.message); d.recargar() }, ok)
   const imprimir = elegidas.length ? activas.filter((m) => elegidas.includes(m.id)) : activas
 
   return <>
@@ -36,21 +37,27 @@ export default function MesasQR() {
         <button className="btn" onClick={() => window.print()} data-ayuda="imprimir-qr">Imprimir {elegidas.length ? `${elegidas.length} QR` : 'todos los QR'}</button>
         <button className="btn pri" onClick={() => setVentana('nueva')}>Nueva mesa</button></Cabeza>
       <SubNavCarta />
-      <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '72ch' }}>Cada mesa tiene su QR: el cliente lo escanea, ve la carta, pide y llama al mozo. Los pedidos del QR esperan que el mozo los confirme. Si un QR se filtra (alguien le sacó foto), generá uno nuevo y el viejo deja de andar. Marcá en cada una si está adentro o afuera: en Mesas se ven en bloques separados.</p>
+      <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '72ch' }}>Cada mesa tiene su QR: el cliente lo escanea, ve la carta, pide y llama al mozo. Los pedidos del QR esperan que el mozo los confirme. Si un QR se filtra (alguien le sacó foto), generá uno nuevo y el viejo deja de andar. Marcá en cada una si está adentro o afuera (en Mesas se ven en bloques separados) y si es <b>fija</b> (está siempre) o <b>flexible</b> (se habilita las noches que se usa; guardada no aparece en Mesas y su QR no anda, pero lo conserva).</p>
       <div className="qr-grid">
-        {mesas.map((m) => <div className="panel qr-card" key={m.id} style={m.activa ? undefined : { opacity: 0.55 }}>
+        {mesas.map((m) => { const vive = m.activa || m.flexible; return <div className="panel qr-card" key={m.id} style={m.activa ? undefined : { opacity: m.flexible ? 0.8 : 0.55 }}>
           <label className="check" style={{ justifyContent: 'space-between', width: '100%' }}><b style={{ fontFamily: 'var(--f-display)', fontSize: 22 }}>Mesa {m.numero}</b>
-            {m.activa && <input type="checkbox" aria-label={`Elegir mesa ${m.numero}`} checked={elegidas.includes(m.id)} onChange={(e) => setElegidas(e.target.checked ? [...elegidas, m.id] : elegidas.filter((x) => x !== m.id))} />}</label>
+            {vive && <input type="checkbox" aria-label={`Elegir mesa ${m.numero}`} checked={elegidas.includes(m.id)} onChange={(e) => setElegidas(e.target.checked ? [...elegidas, m.id] : elegidas.filter((x) => x !== m.id))} />}</label>
           <div className="chips" role="group" aria-label={`Dónde está la mesa ${m.numero}`}>{SECTORES.map((x) => <button key={x.s} className="chip" aria-pressed={sectorDe(m) === x.s}
-            onClick={() => { if (sectorDe(m) !== x.s) correr(async () => { const { error } = await supabase.from('mesas').update({ zona: x.zona }).eq('id', m.id); if (error) throw new Error(error.message); d.recargar() }, `Mesa ${m.numero}: ${x.nombre.toLowerCase()}`) }}>{x.s === 'adentro' ? '🏠' : '☀️'} {x.nombre}</button>)}</div>
-          <div className="muted" style={{ fontSize: 12 }}>{!m.activa && <Pill>Inactiva</Pill>} {m.estado !== 'libre' && <Pill tono="acc">{m.estado === 'cuenta' ? 'Pidió la cuenta' : 'Ocupada'}</Pill>}</div>
-          {m.activa && <QR texto={linkMesa(m.token)} tam={140} />}
+            onClick={() => { if (sectorDe(m) !== x.s) cambiar(m, { zona: x.zona }, `Mesa ${m.numero}: ${x.nombre.toLowerCase()}`) }}>{x.s === 'adentro' ? '🏠' : '☀️'} {x.nombre}</button>)}</div>
+          <div className="chips" role="group" aria-label={`Tipo de la mesa ${m.numero}`}>
+            <button className="chip" aria-pressed={!m.flexible} title="Está siempre" onClick={() => { if (m.flexible) cambiar(m, { flexible: false, activa: true }, `Mesa ${m.numero}: fija`) }}>📌 Fija</button>
+            <button className="chip" aria-pressed={!!m.flexible} title="Se habilita las noches que se usa" onClick={() => { if (!m.flexible) cambiar(m, { flexible: true }, `Mesa ${m.numero}: flexible`) }}>🔄 Flexible</button></div>
+          {m.flexible && <div className="fila" style={{ justifyContent: 'center', gap: 6 }}>{m.activa ? <><Pill tono="ok">Habilitada hoy</Pill>
+              <button className="btn sm ghost" disabled={m.estado !== 'libre'} title={m.estado !== 'libre' ? 'Está ocupada' : 'No se usa hoy'} onClick={() => cambiar(m, { activa: false }, `Mesa ${m.numero} guardada`)}>Guardar</button></>
+            : <><Pill>Guardada</Pill><button className="btn sm" onClick={() => cambiar(m, { activa: true }, `Mesa ${m.numero} habilitada`)}>Habilitar hoy</button></>}</div>}
+          <div className="muted" style={{ fontSize: 12 }}>{!m.activa && !m.flexible && <Pill>Dada de baja</Pill>} {m.estado !== 'libre' && <Pill tono="acc">{m.estado === 'cuenta' ? 'Pidió la cuenta' : 'Ocupada'}</Pill>}</div>
+          {vive && <QR texto={linkMesa(m.token)} tam={140} />}
           <div className="fila" style={{ justifyContent: 'center' }}>
             {m.activa && <a className="btn sm ghost" href={linkMesa(m.token)} target="_blank" rel="noreferrer">Probar</a>}
             <button className="btn sm ghost" onClick={() => setVentana(m)}>Editar</button>
-            {m.activa && <button className="btn sm ghost" onClick={() => { if (window.confirm(`¿Generar un QR nuevo para la mesa ${m.numero}? El impreso deja de andar.`)) correr(async () => { await rpc('nuevo_qr', { p_mesa: m.id }); d.recargar() }, 'QR nuevo generado: imprimilo') }}>QR nuevo</button>}
+            {vive && <button className="btn sm ghost" onClick={() => { if (window.confirm(`¿Generar un QR nuevo para la mesa ${m.numero}? El impreso deja de andar.`)) correr(async () => { await rpc('nuevo_qr', { p_mesa: m.id }); d.recargar() }, 'QR nuevo generado: imprimilo') }}>QR nuevo</button>}
           </div>
-        </div>)}
+        </div> })}
       </div>
     </div>
     <div className="solo-imprimir qr-hojas">
@@ -68,14 +75,19 @@ export default function MesasQR() {
 
 function MesaForm({ mesa, siguiente, onCerrar, onListo }: { mesa: Mesa | null; siguiente: number; onCerrar: () => void; onListo: () => void }) {
   const [numero, setNumero] = useState(String(mesa?.numero ?? siguiente)), [zona, setZona] = useState(SECTORES.find((x) => x.s === sectorDe({ zona: mesa?.zona ?? null }))!.zona)
+  const [flexible, setFlexible] = useState(!!mesa?.flexible)
   const { correr, ocupado } = useAccion()
   return <Modal titulo={mesa ? `Mesa ${mesa.numero}` : 'Nueva mesa'} onCerrar={onCerrar}
-    pie={<>{mesa && <button className="btn ghost" disabled={ocupado || (mesa.activa && mesa.estado !== 'libre')} onClick={async () => { if (await correr(async () => { const { error } = await supabase.from('mesas').update({ activa: !mesa.activa }).eq('id', mesa.id); if (error) throw new Error(error.message) }, 'Listo')) onListo() }}>{mesa.activa ? 'Desactivar' : 'Activar'}</button>}
+    pie={<>{mesa && <button className="btn ghost" disabled={ocupado || (mesa.activa && mesa.estado !== 'libre')} onClick={async () => { if (await correr(async () => { const { error } = await supabase.from('mesas').update({ activa: !mesa.activa }).eq('id', mesa.id); if (error) throw new Error(error.message) }, 'Listo')) onListo() }}>{mesa.activa ? (mesa.flexible ? 'Guardar (no se usa hoy)' : 'Dar de baja') : (mesa.flexible ? 'Habilitar hoy' : 'Activar')}</button>}
       <span className="grow" /><button className="btn pri" disabled={ocupado} onClick={async () => {
-        const fila = { numero: Math.round(Number(numero)), zona }
-        if (await correr(async () => { if (!(fila.numero > 0)) throw new Error('Número inválido.'); const { error } = mesa ? await supabase.from('mesas').update(fila).eq('id', mesa.id) : await supabase.from('mesas').insert(fila); if (error) throw new Error(error.code === '23505' ? 'Ya hay una mesa con ese número.' : error.message) }, 'Mesa guardada')) onListo()
+        const fila: { numero: number; zona: string; flexible?: boolean } = { numero: Math.round(Number(numero)), zona }
+        if (flexible || mesa?.flexible) fila.flexible = flexible
+        if (await correr(async () => { if (!(fila.numero > 0)) throw new Error('Número inválido.'); const { error } = mesa ? await supabase.from('mesas').update(fila).eq('id', mesa.id) : await supabase.from('mesas').insert(fila); if (error) throw new Error(error.code === '23505' ? 'Ya hay una mesa con ese número.' : /flexible/.test(error.message) ? 'Falta pegar en Supabase la actualización 16-mesas-flexibles.sql.' : error.message) }, 'Mesa guardada')) onListo()
       }}>Guardar</button></>}>
     <div className="two"><label className="campo">Número<input id="ms-num" type="number" min={1} inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value)} autoFocus /></label>
       <div className="campo">Dónde está<div className="opts" id="ms-zona">{SECTORES.map((x) => <button key={x.s} type="button" className="opt" aria-pressed={zona === x.zona} onClick={() => setZona(x.zona)}>{x.s === 'adentro' ? '🏠' : '☀️'} {x.nombre}</button>)}</div></div></div>
+    <div className="campo">Tipo<div className="opts" id="ms-tipo">
+      <button type="button" className="opt" aria-pressed={!flexible} onClick={() => setFlexible(false)}>📌 Fija<small className="muted" style={{ display: 'block', fontWeight: 400 }}>está siempre</small></button>
+      <button type="button" className="opt" aria-pressed={flexible} onClick={() => setFlexible(true)}>🔄 Flexible<small className="muted" style={{ display: 'block', fontWeight: 400 }}>se habilita las noches que se usa</small></button></div></div>
   </Modal>
 }

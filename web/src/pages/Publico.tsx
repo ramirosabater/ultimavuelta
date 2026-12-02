@@ -79,7 +79,7 @@ export default function Publico() {
   const cargar = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('carta_publica', { p_token: token })
     if (e) { setError('No pudimos cargar la carta. Probá de nuevo en un rato.'); return }
-    if (!data) { setError('Este QR ya no es válido. Pedile la carta al mozo.'); return }
+    if (!data) { setError('Esta mesa no está habilitada ahora. Pedile la carta al mozo.'); return }
     const txt = JSON.stringify(data)   // cada 15 s: si no cambió nada, no se redibuja
     if (txt !== ultimo.current) { ultimo.current = txt; setC(data as CartaQR) }
     setError('')

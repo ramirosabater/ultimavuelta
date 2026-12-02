@@ -354,3 +354,4 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .sector-n { font-size: 13px; font-weight: 700; color: var(--muted); }
 .sector-vacio { margin: 0; font-size: 13px; color: var(--muted); }
 .sector .grid-mesas.sueltas { margin: 0; }
+.guardadas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--sc) 45%, transparent); font-size: 13px; }
