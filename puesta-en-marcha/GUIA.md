@@ -84,6 +84,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `12-carta-de-comidas.sql` | La carta de comidas final, con los nombres de carrera (El Calentamiento, La Fundida, Colapinto…). Los platos que ya estaban se renombran y conservan su precio; se suman El Trompo, El Derrape, Sin Frenos, Agua con gas, Agua saborizada y el brownie (La Última Vuelta, que reemplaza al postre especial). Lo que no está en la carta se borra, o queda pausado si ya tuvo ventas. Precios de lo nuevo y recetas estimados. Va después de la 11 y se puede pegar más de una vez |
 | `13-avisos-y-pedir-la-cuenta.sql` | Botón "Pedir la cuenta" en la carta del QR, y los avisos en vivo de la caja y los mozos distinguen "llama al mozo" de "pide la cuenta". Se puede pegar más de una vez |
 | `14-comensales.sql` | Al juntar mesas se carga cuántos son en total, y en cualquier mesa abierta se pueden corregir los comensales. Se puede pegar más de una vez |
+| `15-unidades.sql` | Unidades de medida administrables (Stock → Unidades): crear, cambiar el nombre (se cambia en todos los artículos), pausar y borrar las que no se usan. Las que ya usaban los artículos pasan solas al listado. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

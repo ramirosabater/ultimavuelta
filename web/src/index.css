@@ -316,7 +316,7 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .aviso-det { font-size: 14px; color: var(--fg); opacity: .9; margin-top: 1px; overflow-wrap: anywhere; }
 .aviso-acc { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
 .aviso-activar, .aviso-mas { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 22px rgb(0 0 0 / .25); }
-.aviso-activar { background: var(--accent); color: var(--accent-fg); }
+.aviso-activar { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 46; background: var(--accent); color: var(--accent-fg); }
 .aviso-mas { background: var(--surface); color: var(--fg); border: 1px solid var(--line); font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) { .aviso-card { animation: avisoEntra .25s ease-out; } @keyframes avisoEntra { from { transform: translateX(16px); opacity: 0; } } }
 @media (max-width: 560px) { .avisos { left: 12px; right: 12px; width: auto; } .aviso-card { padding: 9px 11px; } }

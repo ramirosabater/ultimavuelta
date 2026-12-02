@@ -94,6 +94,7 @@ export default function Layout() {
       { to: '/stock/compras', b: 'Compras', s: 'Qué comprar y cargar facturas con foto o PDF' },
       { to: '/stock/control', b: 'Control semanal', s: 'Inventario y lo que falta sin explicar' },
       { to: '/stock/mermas', b: 'Mermas', s: 'Lo que se tiró y por qué' },
+      { to: '/stock/unidades', b: 'Unidades de medida', s: 'kg, L, u., frasco… las que usan los artículos' },
     ] },
     { t: 'Tableros', base: ['/tableros'], roles: GESTION, items: [
       { to: '/tableros/resumen', b: 'Resumen', s: 'Esta noche, el mes y la plata' },

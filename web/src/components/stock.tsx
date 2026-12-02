@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { rpc, tabla, useConsulta } from '../lib/datos'
 import { invocar, supabase } from '../lib/supabase'
 import { crudo, hoy, num, pct, plata } from '../lib/formato'
-import { MOTIVOS_MERMA, UNIDADES, type Cuenta, type Insumo, type Proveedor, type Referencia } from '../lib/tipos'
+import { SelUnidad } from '../lib/unidades'
+import { MOTIVOS_MERMA, type Cuenta, type Insumo, type Proveedor, type Referencia } from '../lib/tipos'
 import { Modal, Pill, useAccion } from './ui'
 
 /** Artículos, proveedores y cuentas: lo que usan casi todas las pantallas de stock */
@@ -92,7 +93,7 @@ export function ArticuloForm({ insumo, desde, proveedores, onCerrar, onListo }: 
       <option value="">Sin referencia</option>{porGrupo(refs.datos ?? []).map(([g, rs]) => <optgroup key={g} label={g}>{rs.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}</optgroup>)}</select>
       <small>Completa la merma y el rinde con valores aproximados para arrancar. Después, tus pruebas de rendimiento los corrigen.</small></label>
     <div className="two">
-      <label className="campo">Unidad<input id="i-un" list="i-unidades" value={f.unidad} onChange={set('unidad')} /><datalist id="i-unidades">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist></label>
+      <label className="campo">Unidad<SelUnidad id="i-un" value={f.unidad} onChange={(v) => setF({ ...f, unidad: v })} /></label>
       <label className="campo">Costo por unidad ($)<input id="i-costo" type="number" step="any" min={0} inputMode="decimal" value={f.costo} onChange={set('costo')} /></label>
     </div>
     <div className="two">
@@ -221,7 +222,7 @@ export function CompraManualModal({ insumos, proveedores, cuentas, onCerrar, onL
         </div>
         {f.insumo_id === 'nuevo' && <div className="two" style={{ width: '100%' }}>
           <label className="campo">Nombre<input id={`m-n-${k}`} value={f.nombre} onChange={(e) => cambiar(k, { nombre: e.target.value })} placeholder="Ej.: Fernet 750 ml" autoFocus /></label>
-          <label className="campo">Unidad<input id={`m-u-${k}`} list="i-unidades-m" value={f.unidad} onChange={(e) => cambiar(k, { unidad: e.target.value })} /></label>
+          <label className="campo">Unidad<SelUnidad id={`m-u-${k}`} value={f.unidad} onChange={(v) => cambiar(k, { unidad: v })} /></label>
         </div>}
         <div className="two" style={{ width: '100%' }}>
           <label className="campo">Cantidad{unidad ? ` (${unidad})` : ''}<input id={`m-c-${k}`} type="number" step="any" min={0} inputMode="decimal" value={f.cantidad} onChange={(e) => cambiar(k, { cantidad: e.target.value })} /></label>
@@ -230,7 +231,6 @@ export function CompraManualModal({ insumos, proveedores, cuentas, onCerrar, onL
         {cu != null && unidad && <div style={{ fontSize: 13 }}><span className="mono">{plata(cu)} por {unidad}</span> {d != null && (d > 0.1 ? <Pill tono="crit">Subió {pct(d)}</Pill> : d > 0.02 ? <Pill tono="warn">Subió {pct(d)}</Pill> : d < -0.02 ? <Pill tono="ok">Bajó {pct(-d)}</Pill> : <Pill>Igual que antes</Pill>)}</div>}
       </div>
     })}</div>
-    <datalist id="i-unidades-m">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
     <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setFilas([...filas, lineaVacia()])}>＋ Otro artículo</button>
     {err && <div className="err">{err}</div>}
   </Modal>

@@ -22,6 +22,7 @@ const Rendimientos = lazy(() => import('./pages/stock/Rendimientos'))
 const Compras = lazy(() => import('./pages/stock/Compras'))
 const Control = lazy(() => import('./pages/stock/Control'))
 const Mermas = lazy(() => import('./pages/stock/Mermas'))
+const Unidades = lazy(() => import('./pages/stock/Unidades'))
 const TResumen = lazy(() => import('./pages/tableros/Resumen'))
 const TVentas = lazy(() => import('./pages/tableros/Ventas'))
 const TCostos = lazy(() => import('./pages/tableros/Costos'))
@@ -68,6 +69,7 @@ function Privado() {
         <Route path="compras" element={<Solo roles={G}><Compras /></Solo>} />
         <Route path="control" element={<Solo roles={G}><Control /></Solo>} />
         <Route path="mermas" element={<Solo roles={G}><Mermas /></Solo>} />
+        <Route path="unidades" element={<Solo roles={G}><Unidades /></Solo>} />
       </Route>
       <Route path="tableros">
         <Route index element={<Navigate to="resumen" replace />} />

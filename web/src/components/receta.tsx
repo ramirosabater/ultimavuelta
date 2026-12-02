@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { invocar, supabase } from '../lib/supabase'
 import { tabla, useConsulta } from '../lib/datos'
 import { crudo, num, plata } from '../lib/formato'
-import { UNIDADES, type Insumo, type RecetaItem, type Referencia } from '../lib/tipos'
+import { SelUnidad } from '../lib/unidades'
+import { type Insumo, type RecetaItem, type Referencia } from '../lib/tipos'
 
 export interface FilaReceta {
   iid: string            // id del artículo, o 'nuevo'
@@ -66,7 +67,7 @@ export function FilasReceta({ filas, setFilas, insumos }: { filas: FilaReceta[];
           {activos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
         <input id={`rec-c-${k}`} type="number" step="any" min={0} inputMode="decimal" placeholder="Cant." aria-label="Cantidad por porción" value={f.cant} onChange={(e) => cambiar(k, { cant: e.target.value })} style={{ flex: 1, minWidth: 80, width: 'auto' }} />
         {f.iid === 'nuevo'
-          ? <select id={`rec-u-${k}`} aria-label="Unidad" value={f.nuevo!.unidad} onChange={(e) => cambiarNuevo(k, { unidad: e.target.value })} style={{ width: 'auto', flex: '0 0 auto' }}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select>
+          ? <SelUnidad id={`rec-u-${k}`} value={f.nuevo!.unidad} onChange={(v) => cambiarNuevo(k, { unidad: v })} style={{ width: 'auto', flex: '0 0 auto' }} />
           : <span className="mono muted" style={{ minWidth: '3em' }}>{i?.unidad ?? ''}</span>}
         {f.iid === 'nuevo'
           ? <span className="muted" style={{ fontSize: 12, flex: '0 1 130px' }}>limpio crudo</span>

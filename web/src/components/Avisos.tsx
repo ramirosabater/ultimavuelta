@@ -46,7 +46,6 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
   const [avisos, setAvisos] = useState<Aviso[]>([])
   const [descartados, setDescartados] = useState<Set<string>>(() => new Set())
   const [activos, setActivos] = useState(leerLS)
-  const [sonidoListo, setSonidoListo] = useState(false)
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
   const vistos = useRef<Set<string> | null>(null)   // null: todavía no se cargó la primera vez
@@ -113,8 +112,7 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
 
   // El navegador no deja sonar hasta que se toca la pantalla: el primer toque lo habilita
   useEffect(() => {
-    const desbloquear = () => { const a = audio(); if (a?.state === 'running') setSonidoListo(true); else a?.resume().then(() => setSonidoListo(true), () => {}) }
-    if (ctx?.state === 'running') setSonidoListo(true)
+    const desbloquear = () => { const a = audio(); if (a && a.state !== 'running') a.resume().catch(() => {}) }
     window.addEventListener('pointerdown', desbloquear)
     window.addEventListener('keydown', desbloquear)
     return () => { window.removeEventListener('pointerdown', desbloquear); window.removeEventListener('keydown', desbloquear) }
@@ -145,7 +143,7 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
   useEffect(() => () => { document.title = tituloBase.current }, [])
 
   async function activar() {
-    audio(); setSonidoListo(true); sonar('mozo')
+    audio(); sonar('mozo')
     if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission() } catch { /* no pasa nada */ } }
     setActivos(true); guardarLS(true)
   }
@@ -162,13 +160,11 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
   const enMesas = pathname.startsWith('/mesas')
   const mostrar = enMesas ? [] : visibles.slice(0, 4)
   const falta = !enMesas && visibles.length > 4 ? visibles.length - 4 : 0
-  const pedirActivar = !activos || !sonidoListo
+  const pedirActivar = !activos   // si ya estaban activados, el primer toque en cualquier lado habilita el sonido
 
-  if (!mostrar.length && !pedirActivar) return null
-  return <div className="avisos no-imprimir" aria-live="polite" style={arriba ? { top: arriba + 10 } : undefined}>
-    {pedirActivar && <button className="aviso-activar" onClick={activar}>
-      🔔 {activos ? 'Tocá acá para que suenen los avisos' : 'Activar avisos con sonido'}
-    </button>}
+  const boton = pedirActivar && <button className="aviso-activar no-imprimir" onClick={activar}>🔔 Activar avisos con sonido</button>
+  if (!mostrar.length) return boton || null
+  return <>{boton}<div className="avisos no-imprimir" aria-live="polite" style={arriba ? { top: arriba + 10 } : undefined}>
     {mostrar.map((a) => <div key={a.clave} className={`aviso-card t-${a.tipo}`} role="status">
       <div className="aviso-cab"><span className="aviso-tipo">{ETIQUETA[a.tipo]}</span><span className="aviso-hora mono">{hhmm(a.desde)}</span>
         <button className="aviso-x" aria-label="Descartar aviso" onClick={() => descartar(a)}>×</button></div>
@@ -183,5 +179,5 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
     </div>)}
     {falta > 0 && <button className="aviso-mas" onClick={() => ir('/mesas')}>y {falta} aviso{falta > 1 ? 's' : ''} más · ver en Mesas</button>}
     {error && <div className="aviso-card t-cuenta" role="alert"><div className="aviso-det">{error}</div></div>}
-  </div>
+  </div></>
 }
