@@ -30,7 +30,7 @@ function etapa(m: Mesa, ps: Pedido[]): { n: number; txt: string; donde?: string 
   return { n: 1, txt: 'Sentados', donde: 'sin pedido todavía' }
 }
 
-type Ventana = null | 'cuenta' | { tipo: 'abrir' | 'pedido' | 'cobrar' | 'mover' | 'separar' | 'juntar'; mesa: Mesa } | { tipo: 'item'; mesa: Mesa; item: PedidoItem; prep: boolean }
+type Ventana = null | 'cuenta' | { tipo: 'abrir' | 'pedido' | 'cobrar' | 'mover' | 'separar' | 'juntar' | 'comensales'; mesa: Mesa } | { tipo: 'item'; mesa: Mesa; item: PedidoItem; prep: boolean }
 
 export default function Mesas() {
   const { gestion } = useAuth()
@@ -149,7 +149,7 @@ export default function Mesas() {
           <dt>Abierta</dt><dd className="mono">{hhmm(mesa.abierta!)} · {duracion(minutosDesde(mesa.abierta!))}</dd>
           {mesa.telefono ? <><dt>Teléfono</dt><dd><a href={`https://wa.me/549${mesa.telefono.replace(/^0/, '')}`} target="_blank" rel="noreferrer">{mesa.telefono}</a></dd></> : null}
           {mesa.direccion ? <><dt>Dirección</dt><dd>{mesa.direccion}</dd></> : null}
-          {mesa.comensales ? <><dt>Comensales</dt><dd className="mono">{mesa.comensales}</dd></> : null}
+          {(!mesa.temporal || mesa.comensales) ? <><dt>Comensales</dt><dd><span className="mono">{mesa.comensales ?? '—'}</span> <button className="btn sm ghost" id="m-comensales" onClick={() => setVentana({ tipo: 'comensales', mesa })}>Cambiar</button></dd></> : null}
           {mesa.mozo_id && nombres.get(mesa.mozo_id) ? <><dt>Mozo</dt><dd>{nombres.get(mesa.mozo_id)}</dd></> : null}
         </dl> : <p className="muted" style={{ margin: '8px 0 12px' }}>Mesa libre.</p>}
         {juntasDe(mesa.id).length > 0 && <div className="juntas-panel"><span className="grow">🔗 Juntas con esta: {juntasDe(mesa.id).map((x) => <button key={x.id} className="chip" title={`Separar la mesa ${x.numero}`} disabled={ocupado} onClick={() => accion(() => rpc('separar_mesa', { p_mesa: x.id }), `Mesa ${x.numero} separada`)}>Mesa {x.numero} ✕</button>)}</span>
@@ -199,6 +199,7 @@ export default function Mesas() {
     {ventana && typeof ventana === 'object' && ventana.tipo === 'cobrar' && <Cobrar mesa={ventana.mesa} items={deMesa(ventana.mesa.id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? [])}
       onCerrar={() => setVentana(null)} onListo={() => { setSel(null); listo() }} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'juntar' && <JuntarMesas mesa={ventana.mesa} mesas={fijas} onCerrar={() => setVentana(null)} onListo={() => { setSel(ventana.mesa.id); listo() }} />}
+    {ventana && typeof ventana === 'object' && ventana.tipo === 'comensales' && <CambiarComensales mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={listo} />}
     {sentar && <Sentar r={sentar} mesas={fijas} onCerrar={() => setSentar(null)} onListo={() => { setSentar(null); recargar() }} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'mover' && <MoverMesa mesa={ventana.mesa} mesas={mesas} onCerrar={() => setVentana(null)} onListo={() => { setSel(null); listo() }} />}
   </>
@@ -212,10 +213,19 @@ function JuntarMesas({ mesa, mesas, onCerrar, onListo }: { mesa: Mesa; mesas: Me
   const { correr, ocupado } = useAccion()
   const nums = elegidas.map((id) => mesas.find((m) => m.id === id)?.numero).sort((a, b) => (a ?? 0) - (b ?? 0))
   const conCosas = elegidas.filter((id) => mesas.find((m) => m.id === id)?.estado !== 'libre').length
+  // Comensales: se propone la suma de lo que ya tenían las mesas; se puede cambiar
+  const sugerido = [mesa.id, ...elegidas].reduce((s, id) => s + (mesas.find((m) => m.id === id)?.comensales ?? 0), 0)
+  const [com, setCom] = useState<string | null>(null)
+  const comVal = com ?? (sugerido ? String(sugerido) : '')
+  const nCom = Math.floor(Number(comVal) || 0)
   return <Modal titulo={`Juntar con la mesa ${mesa.numero}`} onCerrar={onCerrar}
     pie={<><span className="grow muted" style={{ fontSize: 13 }}>{elegidas.length ? `Mesa ${mesa.numero} + ${nums.join(' + ')}` : 'Elegí las mesas'}</span>
-      <button className="btn pri" id="jm-ok" disabled={ocupado || !elegidas.length} onClick={async () => {
-        if (await correr(() => rpc('juntar_mesas', { p_principal: mesa.id, p_otras: elegidas }), `Mesas juntas: ${mesa.numero} + ${nums.join(' + ')}`)) onListo()
+      <button className="btn pri" id="jm-ok" disabled={ocupado || !elegidas.length || nCom < 1} onClick={async () => {
+        if (await correr(async () => {
+          await rpc('juntar_mesas', { p_principal: mesa.id, p_otras: elegidas })
+          try { await rpc('cambiar_comensales', { p_mesa: mesa.id, p_comensales: nCom }) }
+          catch { throw new Error('Las mesas quedaron juntas, pero no se pudieron guardar los comensales: falta pegar en Supabase la actualización 14-comensales.sql.') }
+        }, `Mesas juntas: ${mesa.numero} + ${nums.join(' + ')} · ${nCom} comensales`)) onListo()
       }}>Juntar</button></>}>
     <p style={{ margin: 0 }}>Para un grupo grande. Todo se carga y se cobra en la <b>mesa {mesa.numero}</b>{mesa.estado === 'libre' ? ', que queda abierta' : ''}. El QR de cualquiera de las mesas pide en la {mesa.numero}. Al cobrar, se liberan todas.</p>
     {candidatas.length ? <div className="opts" id="jm-mesas">{candidatas.map((m) => {
@@ -223,6 +233,21 @@ function JuntarMesas({ mesa, mesas, onCerrar, onListo }: { mesa: Mesa; mesas: Me
       return <button key={m.id} className="opt" aria-pressed={ok} disabled={ya.includes(m.id)} onClick={() => setElegidas(ok ? elegidas.filter((x) => x !== m.id) : [...elegidas, m.id])}>
         Mesa {m.numero}{ya.includes(m.id) ? ' · ya junta' : m.estado !== 'libre' ? ' · ocupada' : ''}</button>
     })}</div> : <div className="kempty">No hay otras mesas para juntar.</div>}
+    <label className="campo">¿Cuántos son en total?<input id="jm-comensales" type="number" min={1} inputMode="numeric" placeholder="Comensales" value={comVal} onChange={(e) => setCom(e.target.value)} />
+      {sugerido > 0 && <small className="muted">Las mesas ya tenían {sugerido}. Si se sumó gente, cambialo.</small>}</label>
     {conCosas > 0 && <div className="notice" style={{ fontSize: 13 }}>Lo que ya está cargado en {conCosas === 1 ? 'la mesa ocupada' : 'las mesas ocupadas'} pasa a la mesa {mesa.numero}.</div>}
+  </Modal>
+}
+
+/** Corregir cuántos comensales tiene una mesa abierta */
+function CambiarComensales({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar: () => void; onListo: () => void }) {
+  const [com, setCom] = useState(String(mesa.comensales ?? ''))
+  const { correr, ocupado } = useAccion()
+  const n = Math.floor(Number(com) || 0)
+  return <Modal titulo={`Comensales · ${etiquetaMesa(mesa)}`} onCerrar={onCerrar}
+    pie={<><span className="grow" /><button className="btn pri" id="cc-ok" disabled={ocupado || n < 1} onClick={async () => {
+      if (await correr(() => rpc('cambiar_comensales', { p_mesa: mesa.id, p_comensales: n }), `${etiquetaMesa(mesa)}: ${n} comensales`)) onListo()
+    }}>Guardar</button></>}>
+    <label className="campo">¿Cuántos son?<input id="cc-comensales" type="number" min={1} inputMode="numeric" value={com} onChange={(e) => setCom(e.target.value)} autoFocus /></label>
   </Modal>
 }
