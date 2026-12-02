@@ -86,7 +86,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `14-comensales.sql` | Al juntar mesas se carga cuántos son en total, y en cualquier mesa abierta se pueden corregir los comensales. Se puede pegar más de una vez |
 | `15-unidades.sql` | Unidades de medida administrables (Stock → Unidades): crear, cambiar el nombre (se cambia en todos los artículos), pausar y borrar las que no se usan. Las que ya usaban los artículos pasan solas al listado. Se puede pegar más de una vez |
 | `16-mesas-flexibles.sql` | Mesas fijas y flexibles: las flexibles se habilitan las noches que se usan y se guardan cuando no (conservan el número y el QR). Se puede pegar más de una vez |
-| `17-alertas-comandas.sql` | Arregla el error "invalid input syntax for type integer" del tablero de Ventas cuando las alertas de comandas tienen un solo número o están vacías. Se puede pegar más de una vez |
+| `17-tablero-ventas.sql` | Tablero de Ventas: no se cae si las alertas de comandas tienen un solo número o están vacías, dice contra cuántos minutos se mide "llegó tarde" y muestra las ventas con factura, sin factura y pendientes (con filtro por factura). Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

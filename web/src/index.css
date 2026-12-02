@@ -355,3 +355,6 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .sector-vacio { margin: 0; font-size: 13px; color: var(--muted); }
 .sector .grid-mesas.sueltas { margin: 0; }
 .guardadas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--sc) 45%, transparent); font-size: 13px; }
+.aviso-pie { display: flex; gap: 6px; justify-content: flex-end; }
+.aviso-pastilla { align-self: flex-end; border: 2px solid var(--crit); border-radius: 999px; background: var(--surface); color: var(--fg); font-weight: 800; padding: 8px 14px; cursor: pointer; box-shadow: 0 8px 22px rgb(0 0 0 / .25); display: inline-flex; gap: 8px; align-items: center; }
+.aviso-pastilla-c { background: var(--crit); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; }

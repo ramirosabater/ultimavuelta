@@ -45,6 +45,8 @@ const guardarLS = (v: boolean) => { try { localStorage.setItem(LS, v ? '1' : '0'
 export default function Avisos({ gestion }: { gestion: boolean }) {
   const [avisos, setAvisos] = useState<Aviso[]>([])
   const [descartados, setDescartados] = useState<Set<string>>(() => new Set())
+  // Achicados a una pastilla para que no tapen la pantalla; un aviso nuevo los vuelve a abrir
+  const [plegado, setPlegado] = useState(false)
   const [activos, setActivos] = useState(leerLS)
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
@@ -93,6 +95,7 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
     if (vistos.current) {
       const nuevos = out.filter((a) => !vistos.current!.has(a.clave))
       if (nuevos.length) {
+        setPlegado(false)
         const peor = nuevos.reduce((x, y) => (ORDEN.indexOf(y.tipo) < ORDEN.indexOf(x.tipo) ? y : x))
         sonar(peor.tipo)
         navigator.vibrate?.(peor.tipo === 'cuenta' ? [200, 100, 200, 100, 200] : [200, 100, 200])
@@ -164,7 +167,11 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
 
   const boton = pedirActivar && <button className="aviso-activar no-imprimir" onClick={activar}>🔔 Activar avisos con sonido</button>
   if (!mostrar.length) return boton || null
-  return <>{boton}<div className="avisos no-imprimir" aria-live="polite" style={arriba ? { top: arriba + 10 } : undefined}>
+  const estilo = arriba ? { top: arriba + 10 } : undefined
+  if (plegado) return <>{boton}<div className="avisos no-imprimir" style={estilo}>
+    <button className="aviso-pastilla" onClick={() => setPlegado(false)} aria-label={`Mostrar ${visibles.length} avisos`}>🔔 {visibles.length} aviso{visibles.length > 1 ? 's' : ''}
+      {visibles.some((a) => a.tipo === 'cuenta') && <span className="aviso-pastilla-c">cuenta</span>}</button></div></>
+  return <>{boton}<div className="avisos no-imprimir" aria-live="polite" style={estilo}>
     {mostrar.map((a) => <div key={a.clave} className={`aviso-card t-${a.tipo}`} role="status">
       <div className="aviso-cab"><span className="aviso-tipo">{ETIQUETA[a.tipo]}</span><span className="aviso-hora mono">{hhmm(a.desde)}</span>
         <button className="aviso-x" aria-label="Descartar aviso" onClick={() => descartar(a)}>×</button></div>
@@ -177,7 +184,8 @@ export default function Avisos({ gestion }: { gestion: boolean }) {
           {a.tipo === 'cuenta' ? 'Ir a cobrar' : a.tipo === 'qr' ? 'Ver y confirmar' : a.tipo === 'reserva' ? 'Ver reservas' : 'Ver mesa'}</button>
       </div>
     </div>)}
-    {falta > 0 && <button className="aviso-mas" onClick={() => ir('/mesas')}>y {falta} aviso{falta > 1 ? 's' : ''} más · ver en Mesas</button>}
+    <div className="aviso-pie">{falta > 0 && <button className="aviso-mas" onClick={() => ir('/mesas')}>y {falta} más · ver en Mesas</button>}
+      <button className="aviso-mas" onClick={() => setPlegado(true)} title="Achicar los avisos (vuelven a abrirse si llega uno nuevo)">▲ Achicar</button></div>
     {error && <div className="aviso-card t-cuenta" role="alert"><div className="aviso-det">{error}</div></div>}
   </div></>
 }

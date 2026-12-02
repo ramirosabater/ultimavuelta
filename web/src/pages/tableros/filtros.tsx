@@ -8,7 +8,7 @@ import { SubNav } from '../../components/Layout'
 export const SubNavTableros = () => <SubNav items={[['/tableros/resumen', 'Resumen'], ['/tableros/ventas', 'Ventas y servicio'], ['/tableros/costos', 'Costos y desperdicio'], ['/tableros/finanzas', 'Finanzas']]} />
 
 const PRESETS: [string, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', '7 días'], ['30', '30 días'], ['mes', 'Este mes'], ['mesant', 'Mes pasado'], ['90', '90 días'], ['anio', 'Este año']]
-export type Clave = 'categoria' | 'producto' | 'mozo' | 'medio' | 'dow' | 'insumo' | 'proveedor' | 'gcat' | 'cuenta'
+export type Clave = 'categoria' | 'producto' | 'mozo' | 'medio' | 'dow' | 'insumo' | 'proveedor' | 'gcat' | 'cuenta' | 'factura'
 export interface F { preset: string; desde: string; hasta: string; comparar: boolean; f: Partial<Record<Clave, string>> }
 
 function rango(p: string): [string, string] {
@@ -66,6 +66,7 @@ export function BarraFiltros({ F, setF, claves }: { F: F; setF: (f: F) => void; 
     proveedor: ['Proveedor', (o?.provs ?? []).map((p) => [String(p.id), p.nombre])],
     gcat: ['Categoría de gasto', CAT_GASTO.map((c) => [c, c])],
     cuenta: ['Cuenta', (o?.cuentas ?? []).map((c) => [String(c.id), c.nombre])],
+    factura: ['Factura', [['con', 'Con factura'], ['sin', 'Sin factura']]],
   }
   const activos = claves.filter((k) => F.f[k])
   const n = diasEntre(F.desde, F.hasta) + 1

@@ -17,6 +17,12 @@ const EMOJI: [RegExp, string][] = [
 ]
 export const emoji = (nombre: string) => EMOJI.find(([r]) => r.test(nombre))?.[1] ?? '📦'
 
+/** Porcentaje con coma: pc(0.201) → "20,1 %" */
+export const pc = (x: number, dec = 1) => `${(Math.round(x * 100 * 10 ** dec) / 10 ** dec).toLocaleString('es-AR')}\u00a0%`
+
+/** Plata en corto para que entre en una tarjeta: $ 41,4 M (los menores a un millón, completos) */
+export const plataCorta = (v: number) => (Math.abs(v) >= 1e6 ? `$ ${(v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : plata(v))
+
 export const corto = (v: number) => {
   const a = Math.abs(v)
   if (a >= 1e6) return `$${(v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: a >= 1e7 ? 0 : 1 })} M`
@@ -28,7 +34,7 @@ export const corto = (v: number) => {
 export function Variacion({ a, b, inverso, texto }: { a: number; b: number | null | undefined; inverso?: boolean; texto?: string }) {
   if (!b) return null
   const d = a / b - 1, bueno = inverso ? d < 0 : d > 0, igual = Math.abs(d) < 0.02
-  return <span className={`var ${igual ? '' : bueno ? 'sube' : 'baja'}`}>{igual ? '＝' : d > 0 ? '▲' : '▼'} {Math.round(Math.abs(d) * 1000) / 10} %{texto && <span className="var-t"> {texto}</span>}</span>
+  return <span className={`var ${igual ? '' : bueno ? 'sube' : 'baja'}`}>{igual ? '＝' : d > 0 ? '▲' : '▼'} {pc(Math.abs(d))}{texto && <span className="var-t"> {texto}</span>}</span>
 }
 
 /** Línea chiquita para dentro de una tarjeta */
@@ -63,7 +69,7 @@ export function Dona({ filas, centro, chico }: { filas: { nombre: string; v: num
       {f.map((x, i) => { const l = (x.v / tot) * C, el = <circle key={x.nombre} cx="70" cy="70" r={R} fill="none" stroke={x.color ?? color(i)} strokeWidth="22"
         strokeDasharray={`${Math.max(0, l - 1.5)} ${C - Math.max(0, l - 1.5)}`} strokeDashoffset={-acc} transform="rotate(-90 70 70)"><title>{`${x.nombre}: ${plata(x.v)}`}</title></circle>; acc += l; return el })}
     </svg>{centro && <div className="dona-c">{centro}</div>}</div>
-    <ul className="dona-l">{f.map((x, i) => <li key={x.nombre}><i style={{ background: x.color ?? color(i) }} /><span className="grow">{x.nombre}</span><b className="mono">{Math.round((x.v / tot) * 1000) / 10}%</b><span className="mono muted">{corto(x.v)}</span></li>)}</ul>
+    <ul className="dona-l">{f.map((x, i) => <li key={x.nombre}><i style={{ background: x.color ?? color(i) }} /><span className="grow">{x.nombre}</span><b className="mono">{pc(x.v / tot)}</b><span className="mono muted">{corto(x.v)}</span></li>)}</ul>
   </div>
 }
 
@@ -125,7 +131,7 @@ export function Mosaicos({ filas, max = 4 }: { filas: { nombre: string; v: numbe
   if (!lista.length) return <div className="kempty">Sin ventas en el período.</div>
   return <div className="mosaicos">{lista.map((f, i) => <div key={f.nombre} className="mosaico" style={{ ['--k' as string]: color(i) }}>
     <span className="mosaico-e" aria-hidden="true">{f.nombre === 'Resto' ? '➕' : emoji(f.nombre)}</span>
-    <span className="mosaico-n">{f.nombre}</span><b className="mono">{corto(f.v)}</b><span className="mosaico-p">{Math.round((f.v / tot) * 1000) / 10}%</span>
+    <span className="mosaico-n">{f.nombre}</span><b className="mono">{corto(f.v)}</b><span className="mosaico-p">{pc(f.v / tot)}</span>
   </div>)}</div>
 }
 

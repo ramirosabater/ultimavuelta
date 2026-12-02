@@ -17,7 +17,7 @@
 @media (min-width: 600px) and (max-width: 899px) { .tb .s3, .tb .s4, .tb .s6 { grid-column: span 6; } }
 
 /* Fila de indicadores */
-.kpis { display: grid; gap: var(--tb-gap); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: var(--tb-gap); }
+.kpis { display: grid; gap: var(--tb-gap); grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: var(--tb-gap); }
 .kpi { background: var(--surface); border: 2.5px solid var(--tinta); border-radius: var(--r); box-shadow: var(--sombra); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .kpi-t { background: var(--k); color: #fff; font: 800 13px var(--f-body); letter-spacing: .02em; padding: 7px 12px; display: flex; gap: 6px; align-items: center; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
 .kpi-c { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 2px; }
@@ -123,7 +123,8 @@
 .calor td { padding: 0; border: 2px solid var(--surface); width: 26px; height: 24px; border-radius: 5px; }
 .tabla-mesas td, .tabla-mesas th { white-space: nowrap; }
 .chapa-mini { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 6px; border: 2px solid var(--tinta); border-radius: 999px; font: 400 15px var(--f-display); background: var(--surface); }
-.kpi-v { font-size: clamp(19px, 1.7vw, 26px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-v { font-size: clamp(19px, 1.7vw, 26px); white-space: nowrap; flex: 1 0 auto; }
+.kpi-c { flex-wrap: wrap; row-gap: 2px; }
 .kpi .chispa { width: 64px; }
 @media (max-width: 1100px) { .kpi .chispa { display: none; } }
 .tb-sep { margin-bottom: var(--tb-gap); }
