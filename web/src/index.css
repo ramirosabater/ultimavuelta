@@ -297,3 +297,27 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .juntas-panel .chip { margin-left: 6px; }
 .captcha { min-height: 65px; display: flex; justify-content: center; }
 .captcha iframe { max-width: 100%; }
+
+/* Avisos en vivo (cualquier pantalla): mesas que llaman o piden la cuenta, pedidos por QR, listos, reservas */
+.avisos { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); z-index: 48; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.avisos > * { pointer-events: auto; }
+.aviso-card { background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+.aviso-card.t-cuenta { border-left-color: var(--crit); background: color-mix(in srgb, var(--crit-soft) 55%, var(--surface)); }
+.aviso-card.t-mozo { border-left-color: var(--crit); }
+.aviso-card.t-listo { border-left-color: var(--ok); }
+.aviso-card.t-reserva { border-left-color: var(--accent); }
+.aviso-cab { display: flex; align-items: center; gap: 8px; }
+.aviso-tipo { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); flex: 1; }
+.t-cuenta .aviso-tipo, .t-mozo .aviso-tipo { color: var(--crit); }
+.t-listo .aviso-tipo { color: var(--ok); }
+.aviso-hora { font-size: 12px; color: var(--muted); }
+.aviso-x { border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 2px; cursor: pointer; }
+.aviso-titulo { display: block; font-size: 18px; margin-top: 2px; }
+.aviso-det { font-size: 14px; color: var(--fg); opacity: .9; margin-top: 1px; overflow-wrap: anywhere; }
+.aviso-acc { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+.aviso-activar, .aviso-mas { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 22px rgb(0 0 0 / .25); }
+.aviso-activar { background: var(--accent); color: var(--accent-fg); }
+.aviso-mas { background: var(--surface); color: var(--fg); border: 1px solid var(--line); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .aviso-card { animation: avisoEntra .25s ease-out; } @keyframes avisoEntra { from { transform: translateX(16px); opacity: 0; } } }
+@media (max-width: 560px) { .avisos { left: 12px; right: 12px; width: auto; } .aviso-card { padding: 9px 11px; } }
+@media print { .avisos { display: none; } }

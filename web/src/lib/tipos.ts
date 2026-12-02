@@ -44,7 +44,7 @@ export interface Pedido {
   est_cocina: EstadoComanda | null; est_barra: EstadoComanda | null; t_cocina_listo: string | null; t_barra_listo: string | null
   ticket_id: number | null; pedido_items?: PedidoItem[]
 }
-export interface Llamado { mesa_id: number; creado: string }
+export interface Llamado { mesa_id: number; creado: string; motivo?: 'mozo' | 'cuenta' }
 
 export interface Cuenta { id: number; nombre: string; tipo: 'Efectivo' | 'Banco' | 'Billetera virtual'; saldo_inicial: number; desde: string; orden: number; activa: boolean }
 export interface MedioPago { nombre: string; cuenta_id: number | null; orden: number; activo: boolean }

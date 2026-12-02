@@ -11,7 +11,7 @@ interface CartaQR {
   local: string; bajada: string; mesa: number
   categorias: { nombre: string; productos: Prod[] }[]
   pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number }[] }[]
-  llamado: boolean
+  llamado: boolean; cuenta?: boolean
 }
 const FIRMA: Record<string, string> = { Cervezas: 'artesanales', Tragos: 'para dar vueltas' }
 
@@ -102,9 +102,10 @@ export default function Publico() {
     if (e) { setMsj(mensajeError(e)); return }
     setCarrito({}); setVerCarrito(false); setMsj('¡Listo! El mozo confirma tu pedido en un momento.'); cargar()
   }
-  async function llamar() {
-    const { error: e } = await supabase.rpc('llamar_mozo', { p_token: token })
-    setMsj(e ? mensajeError(e) : 'Avisamos al mozo. Ya viene.'); cargar()
+  async function llamar(motivo: 'mozo' | 'cuenta' = 'mozo') {
+    let { error: e } = await supabase.rpc('llamar_mozo', { p_token: token, p_motivo: motivo })
+    if (e && motivo === 'mozo') ({ error: e } = await supabase.rpc('llamar_mozo', { p_token: token }))   // base sin la actualización 13
+    setMsj(e ? mensajeError(e) : motivo === 'cuenta' ? 'Avisamos que querés la cuenta. Ya te la llevan.' : 'Avisamos al mozo. Ya viene.'); cargar()
   }
 
   const cabeza = (mesa?: number, bajada?: string) => <>
@@ -151,8 +152,9 @@ export default function Publico() {
     <footer className="pub-fin"><div className="label">En pista</div><Grilla /></footer>
     <div style={{ height: 110 }} />
     <div className="pub-pie">
-      <button className="btn" onClick={llamar} disabled={c.llamado}>{c.llamado ? 'El mozo ya viene' : 'Llamar al mozo'}</button>
-      {cuantos > 0 && <button className="btn pri grow" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button>}
+      <button className="btn" onClick={() => llamar()} disabled={c.llamado}>{c.llamado ? 'El mozo ya viene' : 'Llamar al mozo'}</button>
+      {cuantos > 0 ? <button className="btn pri grow" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button>
+        : c.pedidos.some((p) => p.confirmado) && <button className="btn grow" onClick={() => llamar('cuenta')} disabled={c.cuenta}>{c.cuenta ? 'Ya te traen la cuenta' : 'Pedir la cuenta'}</button>}
     </div>
     {msj && <div className="toast" role="status">{msj}</div>}
     {verCarrito && <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setVerCarrito(false) }}><div className="modal" role="dialog" aria-label="Tu pedido">

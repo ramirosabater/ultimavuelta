@@ -6,6 +6,7 @@ import { useEnVivo } from '../lib/datos'
 import { fecha, hoy, jornada, sumarDias } from '../lib/formato'
 import type { Rol } from '../lib/tipos'
 import Ayuda from './Ayuda'
+import Avisos from './Avisos'
 import { BAJADA, LOGO, NOMBRE } from '../lib/marca'
 
 interface Opcion { to: string; b: string; s?: string; n?: number; roles?: Rol[] }
@@ -139,6 +140,7 @@ export default function Layout() {
         <div className="vitral" aria-hidden="true" />
       </header>
       <main className="wrap"><Outlet /></main>
+      {(gestion || rol === 'mozo') && <Avisos gestion={gestion} />}
       <Ayuda />
     </>
   )

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { rpc, tabla, useConsulta, useEnVivo } from '../lib/datos'
 import { supabase } from '../lib/supabase'
@@ -47,6 +47,9 @@ export default function Mesas() {
   })
   useEnVivo(['mesas', 'pedidos', 'pedido_items', 'llamados', 'reservas'], recargar, 15)
   const [sel, setSel] = useState<number | null>(null)
+  // Desde un aviso: abre esa mesa
+  const { state } = useLocation() as { state: { mesa?: number } | null }
+  useEffect(() => { if (state?.mesa) setSel(state.mesa) }, [state])
   const [ventana, setVentana] = useState<Ventana>(null)
   const [sentar, setSentar] = useState<Reserva | null>(null)
   const { correr, ocupado } = useAccion()
@@ -106,7 +109,7 @@ export default function Mesas() {
 
     {(llamados.length > 0 || qr.length > 0 || listos.length > 0) && <div className="alerts" data-ayuda="avisos">
       {llamados.map((l) => <div key={`l${l.mesa_id}`} className="alert call">
-        <Pill tono="crit">Llamado</Pill><span className="grow"><b>{etiquetaMesa(mesaDe(l.mesa_id))}</b> llama al mozo · hace {duracion(minutosDesde(l.creado))}</span>
+        <Pill tono="crit">{l.motivo === 'cuenta' ? 'Cuenta' : 'Llamado'}</Pill><span className="grow"><b>{etiquetaMesa(mesaDe(l.mesa_id))}</b> {l.motivo === 'cuenta' ? 'pide la cuenta' : 'llama al mozo'} · hace {duracion(minutosDesde(l.creado))}</span>
         <button className="btn sm" disabled={ocupado} onClick={() => accion(() => rpc('atender_llamado', { p_mesa: l.mesa_id }), 'Atendido')}>Atendido</button>
       </div>)}
       {qr.map((p) => <div key={`q${p.id}`} className="alert">
