@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase, mensajeError } from '../lib/supabase'
 import { hhmm, plata } from '../lib/formato'
@@ -38,10 +38,30 @@ function Luces() {
   const xs = [30, 110, 190, 270, 350, 430, 510, 590]
   const y = (x: number) => 8 + 22 * Math.sin((Math.PI * x) / 620)
   return <svg className="mv-luces" viewBox="0 0 620 46" preserveAspectRatio="none" aria-hidden="true">
+    <defs><radialGradient id="mv-halo"><stop offset="0" stopColor="rgb(255 196 92)" stopOpacity=".9" /><stop offset=".45" stopColor="rgb(255 170 60)" stopOpacity=".35" /><stop offset="1" stopColor="rgb(255 170 60)" stopOpacity="0" /></radialGradient></defs>
     <path className="cable" d="M0 6 Q310 52 620 6" />
-    {xs.map((x) => <g key={x}><rect className="rosca" x={x - 3} y={y(x) + 2} width="6" height="5" rx="1" /><ellipse className="foco" cx={x} cy={y(x) + 12} rx="5.5" ry="7" /></g>)}
+    {xs.map((x) => <g key={x}><ellipse className="halo" cx={x} cy={y(x) + 12} rx="20" ry="22" /><rect className="rosca" x={x - 3} y={y(x) + 2} width="6" height="5" rx="1" /><ellipse className="foco" cx={x} cy={y(x) + 12} rx="5.5" ry="7" /></g>)}
   </svg>
 }
+
+/** Las solapas de categorías. Tienen su propio estado para que, al desplazarse, se redibujen solo ellas y no toda la carta. */
+function Solapas({ nombres }: { nombres: string[] }) {
+  const [cat, setCat] = useState(0)
+  const navRef = useRef<HTMLElement>(null)
+  const n = nombres.length
+  useEffect(() => {   // la solapa marcada sigue a la sección que se está mirando
+    if (!n) return
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) setCat(Number(e.target.id.slice(4))) }, { rootMargin: '-90px 0px -65% 0px' })
+    document.querySelectorAll('.pub-sec').forEach((s) => io.observe(s))
+    return () => io.disconnect()
+  }, [n])
+  useEffect(() => {
+    const nav = navRef.current, b = nav?.children[cat] as HTMLElement | undefined
+    if (nav && b) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' })
+  }, [cat])
+  return <nav className="pub-cats" ref={navRef}>{nombres.map((k, i) => <button key={k} aria-pressed={cat === i} onClick={() => { setCat(i); document.getElementById(`cat-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{k}</button>)}</nav>
+}
+const LucesM = memo(Luces)
 
 const ESTADO = { esperando: 'Esperando al mozo', recibido: 'Recibido', preparando: 'Preparándose', listo: '¡Listo! Ya te lo llevan', entregado: 'Entregado' }
 
@@ -54,29 +74,21 @@ export default function Publico() {
   const [verCarrito, setVerCarrito] = useState(false)
   const [msj, setMsj] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  const [cat, setCat] = useState(0)
 
+  const ultimo = useRef('')
   const cargar = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('carta_publica', { p_token: token })
     if (e) { setError('No pudimos cargar la carta. Probá de nuevo en un rato.'); return }
     if (!data) { setError('Este QR ya no es válido. Pedile la carta al mozo.'); return }
-    setC(data as CartaQR); setError('')
+    const txt = JSON.stringify(data)   // cada 15 s: si no cambió nada, no se redibuja
+    if (txt !== ultimo.current) { ultimo.current = txt; setC(data as CartaQR) }
+    setError('')
   }, [token])
   useEffect(() => { cargar(); const iv = window.setInterval(cargar, 15000); return () => window.clearInterval(iv) }, [cargar])
-  const nCats = c?.categorias.length ?? 0
-  useEffect(() => {   // la solapa marcada sigue a la sección que se está mirando
-    if (!nCats) return
-    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) setCat(Number(e.target.id.slice(4))) }, { rootMargin: '-90px 0px -65% 0px' })
-    document.querySelectorAll('.pub-sec').forEach((s) => io.observe(s))
-    return () => io.disconnect()
-  }, [nCats])
-  useEffect(() => {
-    const nav = document.querySelector<HTMLElement>('.pub-cats'), b = nav?.children[cat] as HTMLElement | undefined
-    if (nav && b) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' })
-  }, [cat])
   useEffect(() => { document.body.classList.add('body-madera'); return () => document.body.classList.remove('body-madera') }, [])
   useEffect(() => { if (!msj) return; const t = window.setTimeout(() => setMsj(''), 3500); return () => window.clearTimeout(t) }, [msj])
 
+  const nombresCat = useMemo(() => (c?.categorias ?? []).map((k) => k.nombre), [c])
   const productos = useMemo(() => Object.fromEntries((c?.categorias ?? []).flatMap((k) => k.productos).map((p) => [p.id, p])), [c])
   const items = Object.entries(carrito).filter(([, v]) => v.n > 0).map(([id, v]) => ({ p: productos[Number(id)], ...v })).filter((x) => x.p)
   const total = items.reduce((s, x) => s + x.n * Number(x.p.precio), 0)
@@ -97,7 +109,7 @@ export default function Publico() {
 
   const cabeza = (mesa?: number, bajada?: string) => <>
     <span className="mv-bandera izq" aria-hidden="true" /><span className="mv-bandera der" aria-hidden="true" />
-    <Luces />
+    <LucesM />
     <div className="pub-cab">
       <h1 className="mv-titulo">{c?.local || NOMBRE}</h1>
       <span className="mv-firma">La carta</span>
@@ -118,7 +130,7 @@ export default function Publico() {
     {activos.length > 0 && <section className="pub-pedidos">{activos.map((p) => <div key={p.id} className={`pub-ped ${p.estado}`}>
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
-    <nav className="pub-cats">{c.categorias.map((k, i) => <button key={k.nombre} aria-pressed={cat === i} onClick={() => { setCat(i); document.getElementById(`cat-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{k.nombre}</button>)}</nav>
+    <Solapas nombres={nombresCat} />
     {c.categorias.map((k, i) => <section key={k.nombre} id={`cat-${i}`} className="pub-sec"><h2>{k.nombre}</h2>
       {FIRMA[k.nombre] && <span className="mv-sec-firma">{FIRMA[k.nombre]}</span>}
       {agrupar(k.productos).map((f) => 'p' in f ? <div key={f.p.id} className={`pub-prod ${f.p.foto ? 'con-foto' : ''} ${f.p.agotado ? 'agotado' : ''}`}>
