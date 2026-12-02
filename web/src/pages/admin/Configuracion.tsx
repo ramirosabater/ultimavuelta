@@ -32,8 +32,15 @@ export default function Configuracion() {
   const cerrados = val('dias_cerrado').split(',').map((s) => s.trim()).filter(Boolean)
   async function guardar() {
     if (await correr(async () => {
-      for (const [clave, valor] of Object.entries(cambios)) {
-        const { error } = await supabase.from('parametros').update({ valor: valor.trim() }).eq('clave', clave)
+      for (const [clave, v] of Object.entries(cambios)) {
+        let valor = v.trim()
+        if (clave === 'alerta_cocina' || clave === 'alerta_barra') {   // "amarillo, rojo" en minutos
+          const n = valor.match(/\d+/g)?.map(Number) ?? []
+          const que = clave === 'alerta_cocina' ? 'cocina' : 'bebidas'
+          if (n.length !== 2 || !(n[0] > 0) || n[1] <= n[0]) throw new Error(`Alertas de ${que}: poné dos números separados por coma, primero el amarillo y después el rojo (por ejemplo 15, 25).`)
+          valor = `${n[0]},${n[1]}`
+        }
+        const { error } = await supabase.from('parametros').update({ valor }).eq('clave', clave)
         if (error) throw new Error(error.message)
       }
     }, 'Configuración guardada')) { setCambios({}); d.recargar() }

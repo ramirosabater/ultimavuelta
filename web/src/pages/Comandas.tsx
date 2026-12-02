@@ -24,7 +24,10 @@ export default function Comandas({ estacion }: { estacion: Estacion }) {
       tabla<Mesa[]>(supabase.from('mesas').select('id, numero, tipo, nombre')),
       leerParametros(),
     ])
-    const lim = (par[estacion === 'cocina' ? 'alerta_cocina' : 'alerta_barra'] ?? (estacion === 'cocina' ? '15,25' : '5,10')).split(',').map(Number)
+    // "amarillo, rojo" en minutos; si hay un solo número, es el rojo y el amarillo es dos tercios
+    const def = estacion === 'cocina' ? [15, 25] : [5, 10]
+    const nums = (par[estacion === 'cocina' ? 'alerta_cocina' : 'alerta_barra'] ?? '').match(/\d+/g)?.map(Number) ?? []
+    const lim = nums.length >= 2 ? nums.slice(0, 2) : nums.length === 1 ? [Math.round(nums[0] * 2 / 3), nums[0]] : def
     return { pedidos, mesas: new Map(mesas.map((m) => [m.id, etiquetaMesa(m)])), lim }
   }, [estacion])
   useEnVivo(['pedidos', 'pedido_items'], recargar, 15)
