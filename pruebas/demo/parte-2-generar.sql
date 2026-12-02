@@ -86,11 +86,11 @@ begin
          case when p.categoria_id = v_cat_pdd then 'dia' when p.estacion = 'barra' then 'bebida' when c.nombre ilike 'guarni%' or c.nombre ilike 'papas%' then 'guarni' when c.nombre ilike 'postre%' then 'postre' else 'plato' end grupo,
          coalesce(w.peso, 1)::numeric peso
   from productos p join categorias c on c.id = p.categoria_id
-  left join (values ('Pizza muzzarella', 2.6), ('Fugazzeta', 1.6), ('Napolitana', 1.8), ('Pizza especial', 1.4), ('Pizza rúcula y crudo', 1.3),
-                    ('Hamburguesa cheddar y panceta', 2.6), ('Cheeseburger', 2.0), ('Hamburguesa clásica', 1.5), ('Sándwich de milanesa de carne', 1.8),
-                    ('Sándwich de milanesa de pollo', 1.2), ('Empanada de carne', 2.2), ('Tiras de pollo crocantes', 1.5), ('Aros de cebolla', 1.3),
-                    ('Papas cheddar, panceta y verdeo', 2.5), ('Papas bravas', 1.5), ('Fernet', 4.0), ('Pilsen Lager', 3.0),
-                    ('IPA Americana', 2.0), ('Session IPA', 1.8), ('Doble NEIPA', 1.0), ('Honey', 1.0), ('Gin tonic pepino', 1.6), ('Gin tonic frutos rojos', 1.0), ('Negroni', 1.0), ('Gaseosa', 2.2), ('Agua mineral', 1.5), ('Copa de Malbec', 1.5),
+  left join (values ('La Primera Vuelta', 2.6), ('Humo Blanco', 1.6), ('Ferrari', 1.8), ('La Campeona del 88', 1.4), ('El Podio', 1.3),
+                    ('La Campeona', 2.6), ('La Fundida', 2.0), ('Primera Marcha', 1.5), ('La Chevy de carne', 1.8),
+                    ('La Chevy de pollo', 1.2), ('El Calentamiento', 2.2), ('Los Turbo', 1.5), ('Porción de Cubiertas', 1.3),
+                    ('Tanque Lleno', 2.5), ('Bandera Roja', 1.5), ('Fernet', 4.0), ('Pilsen Lager', 3.0),
+                    ('IPA Americana', 2.0), ('Session IPA', 1.8), ('Doble NEIPA', 1.0), ('Honey', 1.0), ('Gin tonic pepino', 1.6), ('Gin tonic frutos rojos', 1.0), ('Negroni', 1.0), ('Gaseosa', 2.2), ('Agua sin gas', 1.5), ('Copa de Malbec', 1.5),
                     ('Botella Malbec de la casa', 1.0), ('Aperol spritz', 1.2), ('Gancia batido', 1.0)) w(nombre, peso) on w.nombre = p.nombre
   where (p.activo or p.categoria_id = v_cat_pdd) and p.precio > 0;
   v_pdds := (select array_agg(producto_id order by producto_id) from pesos where grupo = 'dia');
@@ -276,7 +276,7 @@ begin
   update insumos set vence = v_hoy where nombre = 'Lechuga';
   update insumos set vence = v_hoy + 4 where nombre in ('Crema', 'Leche');
   update productos set stock = round(stock_min * (0.5 + random() * 2.5)) where controla_stock;
-  update productos set stock = round(stock_min * 0.6) where nombre in ('Agua mineral', 'Botella Malbec de la casa');
+  update productos set stock = round(stock_min * 0.6) where nombre in ('Agua sin gas', 'Botella Malbec de la casa');
 
   -- ------------------------------------------------------------- pruebas de rendimiento
   for r in select * from (values ('Carne para milanesa', 5.0, 4.55, 3.6, 'Carnicería', 'Nalga, desgrasada y en fetas'), ('Carne para milanesa', 4.6, 4.25, null, 'Carnicería', null),
@@ -385,8 +385,8 @@ begin
   end if;
   -- Correcciones de la noche (para la lista de la Caja)
   insert into pedido_cambios (hora, jornada, mesa, tipo, nombre, cantidad, importe, motivo, usuario_id, usuario) values
-    (now() - interval '40 minutes', v_hoy, 'Mesa 10', 'sacado', 'Papas bravas', 1, (select precio from productos where nombre = 'Papas bravas'), 'Se equivocó al pedir', v_mozos[1], (select nombre from perfiles where id = v_mozos[1])),
-    (now() - interval '30 minutes', v_hoy, 'Mesa 11', 'invitado', 'Flan', 1, (select precio from productos where nombre = 'Flan'), 'Demoró la cocina', coalesce(v_enc, v_admin), (select nombre from perfiles where id = coalesce(v_enc, v_admin)));
+    (now() - interval '40 minutes', v_hoy, 'Mesa 10', 'sacado', 'Bandera Roja', 1, (select precio from productos where nombre = 'Bandera Roja'), 'Se equivocó al pedir', v_mozos[1], (select nombre from perfiles where id = v_mozos[1])),
+    (now() - interval '30 minutes', v_hoy, 'Mesa 11', 'invitado', 'La Meta', 1, (select precio from productos where nombre = 'La Meta'), 'Demoró la cocina', coalesce(v_enc, v_admin), (select nombre from perfiles where id = coalesce(v_enc, v_admin)));
   for v_c in select id from pedido_cambios where jornada = v_hoy and hora > now() - interval '1 hour' loop insert into datos_prueba values ('pedido_cambios', v_c::text) on conflict do nothing; end loop;
 
   -- Pedidos sin mesa en curso: uno para llevar y un delivery
@@ -432,9 +432,9 @@ begin
     insert into datos_prueba values ('pedidos', v_c::text);
     insert into pedido_items (pedido_id, producto_id, nombre, cantidad, precio, estacion, nota)
     select v_c, p.producto_id, p.nombre, sum(i.cantidad), p.precio, p.estacion,
-           case when p.nombre = 'Napolitana' and random() < 0.6 then 'Sin ajo'
-                when p.nombre = 'Empanada de carne' then (array['Fritas', 'Al horno'])[1 + floor(random() * 2)::int]
-                when p.nombre like 'Hamburguesa%' and random() < 0.3 then 'Sin cebolla' end
+           case when p.nombre = 'Ferrari' and random() < 0.6 then 'Sin ajo'
+                when p.nombre = 'El Calentamiento' then (array['Fritas', 'Al horno'])[1 + floor(random() * 2)::int]
+                when p.nombre in ('La Fundida', 'La Campeona', 'Primera Marcha', 'Colapinto') and random() < 0.3 then 'Sin cebolla' end
     from items_t i join pesos p using (producto_id) group by p.producto_id, p.nombre, p.precio, p.estacion;
     if r.qr then
       insert into llamados (mesa_id, creado) values (v_p, now() - interval '2 minutes') on conflict do nothing;
