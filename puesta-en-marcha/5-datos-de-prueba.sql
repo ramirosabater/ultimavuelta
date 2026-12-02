@@ -57,11 +57,11 @@ on conflict (nombre) do nothing;
 insert into categorias (nombre, estacion, orden) values
   ('Entradas', 'cocina', 1), ('Pizzas', 'cocina', 2), ('Hamburguesas', 'cocina', 3), ('Sándwiches', 'cocina', 4),
   ('Papas', 'cocina', 5), ('Ensaladas', 'cocina', 6), ('Postres', 'cocina', 7),
-  ('Tragos', 'barra', 8), ('Cervezas', 'barra', 9), ('Vinos', 'barra', 10), ('Sin alcohol', 'barra', 11)
+  ('Tragos', 'barra', 8), ('Cervezas', 'barra', 9), ('Otras bebidas con alcohol', 'barra', 10), ('Sin alcohol', 'barra', 11)
 on conflict (nombre) do nothing;
 update categorias c set orden = x.orden, activa = true
 from (values ('Entradas', 1), ('Pizzas', 2), ('Hamburguesas', 3), ('Sándwiches', 4), ('Papas', 5), ('Ensaladas', 6), ('Postres', 7),
-             ('Tragos', 8), ('Cervezas', 9), ('Vinos', 10), ('Sin alcohol', 11)) x(nombre, orden)
+             ('Tragos', 8), ('Cervezas', 9), ('Otras bebidas con alcohol', 10), ('Sin alcohol', 11)) x(nombre, orden)
 where c.nombre = x.nombre;
 
 -- Artículos de la barra (unidad · mínimo · costo estimado · % de merma · pack de compra · proveedor)
@@ -80,13 +80,13 @@ from (values
 ) as x(nombre, unidad, minimo, costo, merma, pack, pack_nombre, prov)
 on conflict (nombre) do nothing;
 
--- Vinos (precio estimado)
+-- Otras bebidas con alcohol: los vinos (precio estimado); acá también va el whisky
 insert into productos (nombre, descripcion, categoria_id, precio, estacion, activo, controla_stock, stock, stock_min, orden)
 select x.nombre, x.descr, c.id, x.precio, c.estacion, true, x.ctrl, 0, coalesce(x.smin, 0), x.orden
 from (values
-  ('Copa de Malbec', null, 'Vinos', 5000, false, null, 1),
-  ('Botella Malbec de la casa', '750 ml', 'Vinos', 18000, true, 6, 2),
-  ('Botella Cabernet', '750 ml', 'Vinos', 20000, true, 4, 3)
+  ('Copa de Malbec', null, 'Otras bebidas con alcohol', 5000, false, null, 1),
+  ('Botella Malbec de la casa', '750 ml', 'Otras bebidas con alcohol', 18000, true, 6, 2),
+  ('Botella Cabernet', '750 ml', 'Otras bebidas con alcohol', 20000, true, 4, 3)
 ) as x(nombre, descr, cat, precio, ctrl, smin, orden)
 join categorias c on c.nombre = x.cat
 where not exists (select 1 from productos p where p.nombre = x.nombre);

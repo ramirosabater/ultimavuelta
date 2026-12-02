@@ -9,7 +9,7 @@ export const color = (i: number) => COLORES[i % COLORES.length]
 const EMOJI: [RegExp, string][] = [
   [/plato del d/i, '🍲'], [/pizza/i, '🍕'], [/hambur/i, '🍔'], [/s[aá]ndw/i, '🥪'], [/papa/i, '🍟'], [/ensalad/i, '🥗'], [/postre|helad|flan/i, '🍮'],
   [/entrada|empanad/i, '🥟'], [/parrill|carne|vac[ií]o/i, '🥩'], [/guarnic/i, '🥔'], [/trago|c[oó]ctel/i, '🍹'], [/cerveza|pinta/i, '🍺'], [/vino/i, '🍷'],
-  [/sin alcohol|gaseosa|agua mineral/i, '🥤'], [/caf[eé]/i, '☕'],
+  [/con alcohol|whisk|destilad/i, '🥃'], [/sin alcohol|gaseosa|agua mineral/i, '🥤'], [/caf[eé]/i, '☕'],
   [/mercader/i, '🛒'], [/alquiler/i, '🏠'], [/sueldo|carga/i, '👥'], [/luz|gas|agua/i, '💡'], [/internet|tel[eé]fono/i, '📶'], [/impuesto|tasa/i, '🏛️'],
   [/mantenim/i, '🔧'], [/limpieza/i, '🧽'], [/publicidad/i, '📣'], [/comisi|banco/i, '🏦'], [/caja chica/i, '💵'],
   [/efectivo/i, '💵'], [/d[eé]bito|cr[eé]dito|tarjeta/i, '💳'], [/transfer|qr|mercado/i, '📲'],
