@@ -341,3 +341,16 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .div-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .div-resumen { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
 .div-resumen li { display: flex; gap: 10px; }
+
+/* Mesas en tres bloques: barra, adentro y afuera (cada uno con su color) */
+.sector { --sc: #b07a2a; border: 2px solid color-mix(in srgb, var(--sc) 55%, transparent); border-left-width: 8px; border-radius: 14px;
+  background: color-mix(in srgb, var(--sc) 9%, var(--bg)); padding: 10px 12px 12px; margin-bottom: 14px; }
+.sector-barra { --sc: #d9891c; }
+.sector-adentro { --sc: #7a4f2a; }
+.sector-afuera { --sc: #2f8fd8; background: color-mix(in srgb, #2f8fd8 15%, var(--bg)); }
+.sector-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.sector-cab h2 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: .03em; color: color-mix(in srgb, var(--sc) 70%, var(--fg)); }
+.sector-ico { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; background: color-mix(in srgb, var(--sc) 22%, var(--surface)); border: 2px solid var(--sc); }
+.sector-n { font-size: 13px; font-weight: 700; color: var(--muted); }
+.sector-vacio { margin: 0; font-size: 13px; color: var(--muted); }
+.sector .grid-mesas.sueltas { margin: 0; }

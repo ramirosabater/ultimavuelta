@@ -1,10 +1,15 @@
 import type { Mesa, TipoCuenta } from './tipos'
 
 export const TIPOS_CUENTA: { tipo: Exclude<TipoCuenta, 'mesa' | 'aparte'>; nombre: string; corto: string }[] = [
+  { tipo: 'barra', nombre: 'Barra', corto: 'Barra' },
   { tipo: 'llevar', nombre: 'Para llevar', corto: 'Llevar' },
   { tipo: 'delivery', nombre: 'Delivery', corto: 'Delivery' },
-  { tipo: 'barra', nombre: 'Barra', corto: 'Barra' },
 ]
+
+/** Las mesas del salón están adentro o afuera (la zona de la mesa). Sin zona: adentro. */
+export type Sector = 'adentro' | 'afuera'
+export const SECTORES: { s: Sector; zona: string; nombre: string }[] = [{ s: 'adentro', zona: 'Adentro', nombre: 'Adentro' }, { s: 'afuera', zona: 'Afuera', nombre: 'Afuera' }]
+export const sectorDe = (m: Pick<Mesa, 'zona'>): Sector => (/afuera|patio|vereda|terraza|exterior|jard/i.test(m.zona ?? '') ? 'afuera' : 'adentro')
 
 /** "Mesa 4", "Para llevar · Juan", "Delivery · Ana"… (igual que nombre_mesa en la base) */
 export function etiquetaMesa(m: Pick<Mesa, 'numero' | 'tipo' | 'nombre'> | undefined | null) {

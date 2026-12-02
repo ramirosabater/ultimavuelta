@@ -258,10 +258,10 @@ export function MoverMesa({ mesa, mesas, onCerrar, onListo }: { mesa: Mesa; mesa
 // ------------------------------------------------------------------ pedidos sin mesa
 /** Para llevar, delivery o barra: una cuenta con el nombre del cliente. Devuelve la cuenta para cargarle el pedido. */
 export function AbrirCuenta({ onCerrar, onListo }: { onCerrar: () => void; onListo: (m: Mesa) => void }) {
-  const [tipo, setTipo] = useState<Exclude<TipoCuenta, 'mesa' | 'aparte'>>('llevar')
+  const [tipo, setTipo] = useState<Exclude<TipoCuenta, 'mesa' | 'aparte'>>('barra')
   const [nombre, setNombre] = useState(''), [tel, setTel] = useState(''), [dir, setDir] = useState('')
   const { correr, ocupado } = useAccion()
-  return <Modal titulo="Pedido sin mesa" onCerrar={onCerrar} pie={<><span className="grow" /><button className="btn pri" disabled={ocupado || !nombre.trim() || (tipo === 'delivery' && dir.trim().length < 3)} onClick={async () => {
+  return <Modal titulo="Barra o sin mesa" onCerrar={onCerrar} pie={<><span className="grow" /><button className="btn pri" disabled={ocupado || !nombre.trim() || (tipo === 'delivery' && dir.trim().length < 3)} onClick={async () => {
     let id = 0
     if (await correr(async () => { id = await rpc<number>('abrir_cuenta', { p_tipo: tipo, p_nombre: nombre, p_telefono: tel || null, p_direccion: dir || null }) }, 'Cuenta abierta'))
       onListo({ id, numero: 0, zona: null, activa: true, token: '', estado: 'ocupada', abierta: new Date().toISOString(), comensales: null, mozo_id: null,

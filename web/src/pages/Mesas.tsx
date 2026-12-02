@@ -5,7 +5,7 @@ import { rpc, tabla, useConsulta, useEnVivo } from '../lib/datos'
 import { supabase } from '../lib/supabase'
 import { duracion, hhmm, jornada, minutosDesde, plata } from '../lib/formato'
 import type { Llamado, Mesa, Pedido, PedidoItem, Reserva } from '../lib/tipos'
-import { chapaMesa, etiquetaMesa } from '../lib/mesas'
+import { chapaMesa, etiquetaMesa, sectorDe } from '../lib/mesas'
 import { hora } from '../lib/reservas'
 import { Sentar, momentoReserva } from '../components/reservas'
 import { AbrirCuenta, AbrirMesa, CargarPedido, Cobrar, CorregirItem, Items, MoverMesa, PasarItems } from '../components/salon'
@@ -104,8 +104,7 @@ export default function Mesas() {
   }
 
   return <>
-    <Cabeza etiqueta="Salón" titulo="Mesas"><Pill tono="acc">{ocupadas} de {fijas.length} ocupadas</Pill>
-      <button className="btn" onClick={() => setVentana('cuenta')} data-ayuda="sin-mesa">Para llevar · delivery · barra</button></Cabeza>
+    <Cabeza etiqueta="Salón" titulo="Mesas"><Pill tono="acc">{ocupadas} de {fijas.length} mesas ocupadas</Pill></Cabeza>
 
     {(llamados.length > 0 || qr.length > 0 || listos.length > 0) && <div className="alerts" data-ayuda="avisos">
       {llamados.map((l) => <div key={`l${l.mesa_id}`} className="alert call">
@@ -136,9 +135,21 @@ export default function Mesas() {
 
     <div className={`mesas-layout${mesa ? ' has-sel' : ''}`}>
       <div>
-        {sueltas.length > 0 && <><div className="label" style={{ margin: '0 0 6px' }}>Sin mesa</div>
-          <div className="grid-mesas sueltas" style={{ marginBottom: 14 }}>{sueltas.map((m) => tarjeta(m))}</div></>}
-        <div className="grid-mesas" data-ayuda="mesas">{fijas.map((m) => tarjeta(m))}</div>
+        <section className="sector sector-barra" aria-label="Barra">
+          <div className="sector-cab"><span className="sector-ico" aria-hidden="true">🍺</span><h2>Barra</h2>
+            <span className="sector-n">{sueltas.length ? `${sueltas.length} ${sueltas.length === 1 ? 'cuenta' : 'cuentas'}` : 'nadie todavía'}</span>
+            <span className="grow" /><button className="btn sm" onClick={() => setVentana('cuenta')} data-ayuda="sin-mesa">＋ Cuenta en la barra</button></div>
+          {sueltas.length ? <div className="grid-mesas sueltas">{sueltas.map((m) => tarjeta(m))}</div>
+            : <p className="sector-vacio">Los que están en la barra (parados o sentados), para llevar y delivery. Se abren con “＋ Cuenta en la barra”.</p>}
+        </section>
+        {(['adentro', 'afuera'] as const).map((s) => { const ms = fijas.filter((m) => sectorDe(m) === s); if (!ms.length) return null
+          const oc = ms.filter((m) => m.estado !== 'libre').length
+          return <section key={s} className={`sector sector-${s}`} aria-label={s === 'adentro' ? 'Mesas de adentro' : 'Mesas de afuera'}>
+            <div className="sector-cab"><span className="sector-ico" aria-hidden="true">{s === 'adentro' ? '🏠' : '☀️'}</span><h2>{s === 'adentro' ? 'Adentro' : 'Afuera'}</h2>
+              <span className="sector-n">{oc} de {ms.length} ocupadas</span></div>
+            <div className="grid-mesas" data-ayuda={s === 'adentro' ? 'mesas' : undefined}>{ms.map((m) => tarjeta(m))}</div>
+          </section> })}
+        {gestion && fijas.length > 0 && !fijas.some((m) => sectorDe(m) === 'afuera') && <p className="muted" style={{ fontSize: 13, margin: '-4px 0 10px' }}>¿Hay mesas afuera? Marcalas en <Link to="/carta/mesas">Carta y QR → Mesas y QR</Link> y aparecen en su propio bloque.</p>}
         <div className="circuito" aria-label="El circuito de la mesa">{CIRCUITO.map((c, i) => <span key={c} className={`etapa-${i + 1}`}><b>{i + 1}</b>{c}</span>)}</div>
       </div>
 

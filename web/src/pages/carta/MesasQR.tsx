@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import type { Mesa } from '../../lib/tipos'
 import { SubNavCarta } from './Carta'
 import { Cabeza, Modal, Pill, useAccion } from '../../components/ui'
+import { SECTORES, sectorDe } from '../../lib/mesas'
 import { LOGO, NOMBRE } from '../../lib/marca'
 
 export const linkMesa = (token: string) => `${window.location.origin}/m/${token}`
@@ -35,12 +36,14 @@ export default function MesasQR() {
         <button className="btn" onClick={() => window.print()} data-ayuda="imprimir-qr">Imprimir {elegidas.length ? `${elegidas.length} QR` : 'todos los QR'}</button>
         <button className="btn pri" onClick={() => setVentana('nueva')}>Nueva mesa</button></Cabeza>
       <SubNavCarta />
-      <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '72ch' }}>Cada mesa tiene su QR: el cliente lo escanea, ve la carta, pide y llama al mozo. Los pedidos del QR esperan que el mozo los confirme. Si un QR se filtra (alguien le sacó foto), generá uno nuevo y el viejo deja de andar.</p>
+      <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '72ch' }}>Cada mesa tiene su QR: el cliente lo escanea, ve la carta, pide y llama al mozo. Los pedidos del QR esperan que el mozo los confirme. Si un QR se filtra (alguien le sacó foto), generá uno nuevo y el viejo deja de andar. Marcá en cada una si está adentro o afuera: en Mesas se ven en bloques separados.</p>
       <div className="qr-grid">
         {mesas.map((m) => <div className="panel qr-card" key={m.id} style={m.activa ? undefined : { opacity: 0.55 }}>
           <label className="check" style={{ justifyContent: 'space-between', width: '100%' }}><b style={{ fontFamily: 'var(--f-display)', fontSize: 22 }}>Mesa {m.numero}</b>
             {m.activa && <input type="checkbox" aria-label={`Elegir mesa ${m.numero}`} checked={elegidas.includes(m.id)} onChange={(e) => setElegidas(e.target.checked ? [...elegidas, m.id] : elegidas.filter((x) => x !== m.id))} />}</label>
-          <div className="muted" style={{ fontSize: 12 }}>{m.zona || 'Salón'} {!m.activa && <Pill>Inactiva</Pill>} {m.estado !== 'libre' && <Pill tono="acc">{m.estado === 'cuenta' ? 'Pidió la cuenta' : 'Ocupada'}</Pill>}</div>
+          <div className="chips" role="group" aria-label={`Dónde está la mesa ${m.numero}`}>{SECTORES.map((x) => <button key={x.s} className="chip" aria-pressed={sectorDe(m) === x.s}
+            onClick={() => { if (sectorDe(m) !== x.s) correr(async () => { const { error } = await supabase.from('mesas').update({ zona: x.zona }).eq('id', m.id); if (error) throw new Error(error.message); d.recargar() }, `Mesa ${m.numero}: ${x.nombre.toLowerCase()}`) }}>{x.s === 'adentro' ? '🏠' : '☀️'} {x.nombre}</button>)}</div>
+          <div className="muted" style={{ fontSize: 12 }}>{!m.activa && <Pill>Inactiva</Pill>} {m.estado !== 'libre' && <Pill tono="acc">{m.estado === 'cuenta' ? 'Pidió la cuenta' : 'Ocupada'}</Pill>}</div>
           {m.activa && <QR texto={linkMesa(m.token)} tam={140} />}
           <div className="fila" style={{ justifyContent: 'center' }}>
             {m.activa && <a className="btn sm ghost" href={linkMesa(m.token)} target="_blank" rel="noreferrer">Probar</a>}
@@ -64,15 +67,15 @@ export default function MesasQR() {
 }
 
 function MesaForm({ mesa, siguiente, onCerrar, onListo }: { mesa: Mesa | null; siguiente: number; onCerrar: () => void; onListo: () => void }) {
-  const [numero, setNumero] = useState(String(mesa?.numero ?? siguiente)), [zona, setZona] = useState(mesa?.zona ?? '')
+  const [numero, setNumero] = useState(String(mesa?.numero ?? siguiente)), [zona, setZona] = useState(SECTORES.find((x) => x.s === sectorDe({ zona: mesa?.zona ?? null }))!.zona)
   const { correr, ocupado } = useAccion()
   return <Modal titulo={mesa ? `Mesa ${mesa.numero}` : 'Nueva mesa'} onCerrar={onCerrar}
     pie={<>{mesa && <button className="btn ghost" disabled={ocupado || (mesa.activa && mesa.estado !== 'libre')} onClick={async () => { if (await correr(async () => { const { error } = await supabase.from('mesas').update({ activa: !mesa.activa }).eq('id', mesa.id); if (error) throw new Error(error.message) }, 'Listo')) onListo() }}>{mesa.activa ? 'Desactivar' : 'Activar'}</button>}
       <span className="grow" /><button className="btn pri" disabled={ocupado} onClick={async () => {
-        const fila = { numero: Math.round(Number(numero)), zona: zona.trim() || null }
+        const fila = { numero: Math.round(Number(numero)), zona }
         if (await correr(async () => { if (!(fila.numero > 0)) throw new Error('Número inválido.'); const { error } = mesa ? await supabase.from('mesas').update(fila).eq('id', mesa.id) : await supabase.from('mesas').insert(fila); if (error) throw new Error(error.code === '23505' ? 'Ya hay una mesa con ese número.' : error.message) }, 'Mesa guardada')) onListo()
       }}>Guardar</button></>}>
     <div className="two"><label className="campo">Número<input id="ms-num" type="number" min={1} inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value)} autoFocus /></label>
-      <label className="campo">Zona<input id="ms-zona" list="ms-zonas" value={zona} onChange={(e) => setZona(e.target.value)} placeholder="Salón, Patio, Barra" /><datalist id="ms-zonas"><option value="Salón" /><option value="Patio" /><option value="Barra" /></datalist></label></div>
+      <div className="campo">Dónde está<div className="opts" id="ms-zona">{SECTORES.map((x) => <button key={x.s} type="button" className="opt" aria-pressed={zona === x.zona} onClick={() => setZona(x.zona)}>{x.s === 'adentro' ? '🏠' : '☀️'} {x.nombre}</button>)}</div></div></div>
   </Modal>
 }
