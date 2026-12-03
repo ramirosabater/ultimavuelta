@@ -1,24 +1,60 @@
-// Función "usuarios": un dueño invita a alguien al sistema (le llega un mail para elegir su contraseña).
+// Función "usuarios": un dueño da de alta a alguien en el sistema o le cambia la contraseña.
+//   accion 'invitar' (o sin accion): por mail; le llega un mail para elegir su contraseña.
+//   accion 'crear': con usuario y contraseña, sin mail (mozos, cocina, la tablet de la barra).
+//     Por dentro el usuario es un mail que no existe (usuario@usuarios.ultimavuelta.app): no se manda nada.
+//   accion 'clave': el dueño le pone una contraseña nueva a alguien (los que no tienen mail no pueden recuperarla solos).
 // Crear usuarios necesita la clave de servicio, por eso se hace acá y no desde el navegador.
 // Rol, nombre y alta/baja de un usuario existente se cambian directo desde la app (lo permiten los permisos de admin).
 import { admin, cors, env, json, quienLlama } from '../_compartido/comun.ts'
 
-interface Pedido { email?: string; nombre?: string; rol?: string }
+interface Pedido { accion?: string; email?: string; nombre?: string; rol?: string; usuario?: string; clave?: string; id?: string }
 const ROLES = ['admin', 'encargado', 'mozo', 'cocina', 'barra']
+/** Igual que en web/src/lib/usuarios.ts */
+const DOMINIO = 'usuarios.ultimavuelta.app'
+
+const errClave = (m: string) => /password|weak|characters/i.test(m)
+  ? 'La contraseña es muy corta o muy simple: usá al menos 6 caracteres.' : m
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const quien = await quienLlama(req)
-  if (!quien || quien.rol !== 'admin') return json({ error: 'Solo un dueño puede invitar usuarios.' }, 403)
+  if (!quien || quien.rol !== 'admin') return json({ error: 'Solo un dueño puede dar de alta usuarios o cambiar contraseñas.' }, 403)
 
   const p = await req.json().catch(() => ({})) as Pedido
-  const email = (p.email ?? '').trim().toLowerCase()
+  const accion = p.accion ?? 'invitar'
+  const db = admin()
+
+  if (accion === 'clave') {
+    const clave = p.clave ?? ''
+    if (!p.id) return json({ error: 'Falta a quién.' }, 400)
+    if (clave.length < 6) return json({ error: 'La contraseña tiene que tener al menos 6 caracteres.' }, 400)
+    const { error } = await db.auth.admin.updateUserById(p.id, { password: clave })
+    if (error) return json({ error: `No se pudo cambiar: ${errClave(error.message)}` }, 400)
+    return json({ mensaje: 'Contraseña cambiada.' })
+  }
+
   const nombre = (p.nombre ?? '').trim()
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'El mail no es válido.' }, 400)
   if (!nombre) return json({ error: 'Falta el nombre.' }, 400)
   if (!ROLES.includes(p.rol ?? '')) return json({ error: 'Rol desconocido.' }, 400)
 
-  const db = admin()
+  if (accion === 'crear') {
+    const usuario = (p.usuario ?? '').trim().toLowerCase()
+    const clave = p.clave ?? ''
+    if (!/^[a-z0-9._-]{2,30}$/.test(usuario)) return json({ error: 'El usuario va sin espacios ni tildes: letras, números, punto o guion (ej.: juan, mozo1, cocina).' }, 400)
+    if (clave.length < 6) return json({ error: 'La contraseña tiene que tener al menos 6 caracteres.' }, 400)
+    const email = `${usuario}@${DOMINIO}`
+    const { data, error } = await db.auth.admin.createUser({ email, password: clave, email_confirm: true, user_metadata: { nombre } })
+    if (error || !data.user) {
+      const yaExiste = /already|registered|exists/i.test(error?.message ?? '')
+      return json({ error: yaExiste ? `Ya hay un usuario "${usuario}". Elegí otro.` : `No se pudo crear: ${errClave(error?.message ?? '')}` }, 400)
+    }
+    const { error: e1 } = await db.from('perfiles').upsert({ id: data.user.id, nombre, email, rol: p.rol, activo: true })
+    if (e1) return json({ error: `Se creó pero no se pudo crear el perfil: ${e1.message}` }, 500)
+    return json({ id: data.user.id, mensaje: `Listo: ${nombre} entra con el usuario "${usuario}" y la contraseña que pusiste.` })
+  }
+
+  const email = (p.email ?? '').trim().toLowerCase()
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'El mail no es válido.' }, 400)
   const { data, error } = await db.auth.admin.inviteUserByEmail(email, {
     redirectTo: env('APP_URL', 'https://ultimavuelta.netlify.app') + '/elegir-clave',
     data: { nombre },

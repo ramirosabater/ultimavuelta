@@ -3,6 +3,7 @@ import { CLAVE_CAPTCHA, Captcha, type CaptchaRef } from './Captcha'
 import { supabase } from '../lib/supabase'
 import { LOGO, NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
+import { mailDeIngreso } from '../lib/usuarios'
 
 export default function Ingreso() {
   const [email, setEmail] = useState('')
@@ -23,7 +24,7 @@ export default function Ingreso() {
   const faltan = esperaHasta ? Math.max(0, Math.ceil((esperaHasta - Date.now()) / 1000)) : 0
   const sinVerificar = !!CLAVE_CAPTCHA && !token && !errCaptcha?.config
 
-  const traducir = (m: string) => m === 'Invalid login credentials' ? 'El mail o la contraseña no coinciden.'
+  const traducir = (m: string) => m === 'Invalid login credentials' ? 'El usuario o la contraseña no coinciden.'
     : /captcha/i.test(m) ? (errCaptcha?.config ? 'Supabase pide la verificación "no soy un robot", pero el cuadrito de Cloudflare no anda (ver el motivo arriba). Hasta arreglarlo, se puede apagar en Supabase → Authentication → Attack Protection.' : 'Falta la verificación "no soy un robot" o venció. Marcala de nuevo.')
     : /rate limit|too many/i.test(m) ? 'Demasiados intentos. Esperá unos minutos y probá de nuevo.' : m
 
@@ -32,7 +33,7 @@ export default function Ingreso() {
     if (faltan) return
     if (sinVerificar) { setError('Marcá "no soy un robot" antes de entrar.'); return }
     setError(''); setAviso(''); setEnviando(true)
-    const { error } = await supabase.auth.signInWithPassword({ email, password: clave, options: CLAVE_CAPTCHA && token ? { captchaToken: token } : undefined })
+    const { error } = await supabase.auth.signInWithPassword({ email: mailDeIngreso(email), password: clave, options: CLAVE_CAPTCHA && token ? { captchaToken: token } : undefined })
     setEnviando(false)
     captcha.current?.reiniciar()   // cada verificación sirve una sola vez
     if (error) {
@@ -43,9 +44,10 @@ export default function Ingreso() {
 
   async function olvide() {
     if (!email) { setError('Escribí tu mail y volvé a tocar "Olvidé mi contraseña".'); return }
+    if (!email.includes('@')) { setError('Si entrás con usuario (sin mail), pedile la contraseña nueva al dueño: la cambia en Administración → Usuarios.'); return }
     if (sinVerificar) { setError('Marcá "no soy un robot" y volvé a tocar "Olvidé mi contraseña".'); return }
     setError('')
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/elegir-clave', ...(CLAVE_CAPTCHA && token ? { captchaToken: token } : {}) })
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + '/elegir-clave', ...(CLAVE_CAPTCHA && token ? { captchaToken: token } : {}) })
     captcha.current?.reiniciar()
     if (error) setError(traducir(error.message))
     else setAviso('Te mandamos un mail para elegir una contraseña nueva.')
@@ -57,10 +59,10 @@ export default function Ingreso() {
         <div>
           <img src={LOGO} alt="" />
           <h1>{NOMBRE}</h1>
-          <p className="muted" style={{ margin: 0 }}>El bar de los Seba's · Entrá con tu mail.</p>
+          <p className="muted" style={{ margin: 0 }}>El bar de los Seba's · Entrá con tu mail o tu usuario.</p>
         </div>
-        <label className="campo">Mail
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="campo">Mail o usuario
+          <input type="text" id="in-usuario" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="campo">Contraseña
           <input type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} />
