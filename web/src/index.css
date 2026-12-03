@@ -358,3 +358,14 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .aviso-pie { display: flex; gap: 6px; justify-content: flex-end; }
 .aviso-pastilla { align-self: flex-end; border: 2px solid var(--crit); border-radius: 999px; background: var(--surface); color: var(--fg); font-weight: 800; padding: 8px 14px; cursor: pointer; box-shadow: 0 8px 22px rgb(0 0 0 / .25); display: inline-flex; gap: 8px; align-items: center; }
 .aviso-pastilla-c { background: var(--crit); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+
+/* Cuenta corriente al cobrar */
+.cc-elegir { border: 2px solid var(--accent); border-radius: 10px; padding: 10px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.cc-sel { display: flex; align-items: center; gap: 8px; }
+.cc-lista { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cc-op { display: flex; gap: 8px; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: left; cursor: pointer; font: inherit; }
+.cc-op:last-child { border-bottom: 0; }
+.cc-op:hover { background: var(--sunk); }
+.cl-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+tr.clic { cursor: pointer; }
+tr.clic:hover td { background: var(--sunk); }

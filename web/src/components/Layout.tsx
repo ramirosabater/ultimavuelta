@@ -103,6 +103,7 @@ export default function Layout() {
       { to: '/tableros/finanzas', b: 'Finanzas', s: 'Resultado, gastos y pagos' },
     ] },
     { t: 'Administración', base: ['/admin'], n: n.vencidos, roles: GESTION, items: [
+      { to: '/admin/clientes', b: 'Clientes', s: 'Cuentas corrientes: quién debe y cuánto' },
       { to: '/admin/proveedores', b: 'Proveedores', s: 'Contactos, plazos y cuenta corriente' },
       { to: '/admin/gastos', b: 'Gastos', s: 'Lo pagado y lo que hay que pagar', n: n.vencidos },
       { to: '/admin/cuentas', b: 'Cuentas', s: 'Caja, banco, Mercado Pago' },
