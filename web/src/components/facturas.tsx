@@ -9,13 +9,16 @@ export function CamposReceptor({ r, set, total, tope }: { r: Receptor; set: (r: 
   const nro = (r.doc_nro ?? '').replace(/\D/g, '')
   const obligatorio = total >= tope
   const [abierto, setAbierto] = useState(obligatorio || !!nro)
-  if (!abierto && !obligatorio) return <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setAbierto(true)}>Factura a nombre de alguien (DNI o CUIT)</button>
+  if (!abierto && !obligatorio) return <div className="stack" style={{ gap: 4 }}>
+    <button type="button" className="btn sm" id="fc-abrir" style={{ alignSelf: 'flex-start' }} onClick={() => setAbierto(true)}>👤 ¿La necesita a su nombre? Cargar nombre y DNI o CUIT</button>
+    <small className="muted">Si no se carga nada, sale a <b>Consumidor final</b>.</small></div>
   return <div className="stack" style={{ gap: 8 }}>
     {obligatorio && <div className="aviso warn">Desde {plata(tope)} ARCA pide identificar al cliente: cargá su DNI o CUIT.</div>}
     <div className="two">
+      <label className="campo">Nombre o razón social<input id="fc-nombre" maxLength={80} placeholder="Como lo quiere en la factura" value={r.receptor ?? ''} onChange={(e) => set({ ...r, receptor: e.target.value })} autoFocus={!obligatorio} /></label>
       <label className="campo">DNI o CUIT<input id="fc-doc" inputMode="numeric" placeholder={obligatorio ? 'Obligatorio' : 'Opcional'} value={r.doc_nro ?? ''} onChange={(e) => set({ ...r, doc_nro: e.target.value })} /></label>
-      <label className="campo">Nombre<input id="fc-nombre" maxLength={80} placeholder="Opcional" value={r.receptor ?? ''} onChange={(e) => set({ ...r, receptor: e.target.value })} /></label>
     </div>
+    {!nro && (r.receptor ?? '').trim() && <small className="muted">Con solo el nombre, para ARCA sale a Consumidor final (el nombre se imprime igual). Para una empresa o para presentarla en algún lado, cargá el CUIT.</small>}
     {nro.length === 11 && <label className="campo">Condición frente al IVA del cliente<select id="fc-cond" value={r.cond_iva ?? 5} onChange={(e) => set({ ...r, cond_iva: Number(e.target.value) })}>
       {[5, 6, 1, 4].map((c) => <option key={c} value={c}>{COND_IVA[c]}</option>)}</select>
       <small>Igual sale Factura C (son monotributistas), pero ARCA pide la condición del cliente.</small></label>}
