@@ -95,6 +95,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.
 - `6-borrar-datos-de-prueba.sql`: saca todo eso y deja la base como estaba. Correlo antes de empezar a usar la app de verdad.
+- `7-empezar-de-cero.sql`: deja la base en cero para arrancar de verdad. Borra ventas, pedidos, cajas, compras, gastos, movimientos de cuentas y de stock, controles, rendimientos, reservas, clientes de cuenta corriente y el registro; pone el stock en cero. No toca las facturas reales de ARCA (ni su venta, para poder reimprimirlas), la carta, los artículos con sus costos, proveedores, mesas, usuarios, cuentas, gastos fijos ni la configuración. No se puede deshacer.
 
 ## Factura electrónica (ARCA)
 
