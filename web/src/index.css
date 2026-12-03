@@ -369,3 +369,14 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .cl-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 tr.clic { cursor: pointer; }
 tr.clic:hover td { background: var(--sunk); }
+
+/* Mesas en el celu: el detalle de la mesa se abre como una hoja desde abajo, encima de todo (no al final de la página) */
+.side-fondo { display: none; }
+@media (max-width: 899px) {
+  .side-fondo { display: block; position: fixed; inset: 0; z-index: 47; background: rgb(10 6 5 / .5); animation: hoja-fondo .15s ease-out; }
+  .mesas-layout .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 47; margin: 0; max-height: 88vh; max-height: 88dvh;
+    overflow-y: auto; overscroll-behavior: contain; border-radius: 18px 18px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -10px 30px rgb(0 0 0 / .35); animation: hoja-sube .2s ease-out; }
+}
+@keyframes hoja-sube { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes hoja-fondo { from { opacity: 0; } to { opacity: 1; } }

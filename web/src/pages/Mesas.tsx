@@ -161,6 +161,7 @@ export default function Mesas() {
         <div className="circuito" aria-label="El circuito de la mesa">{CIRCUITO.map((c, i) => <span key={c} className={`etapa-${i + 1}`}><b>{i + 1}</b>{c}</span>)}</div>
       </div>
 
+      {mesa && <div className="side-fondo" aria-hidden="true" onClick={() => setSel(null)} />}
       {mesa && <aside className="panel side" data-ayuda="panel-mesa">
         <div className="fila"><div className="grow"><div className="label">{mesa.temporal ? ({ llevar: 'Para llevar', delivery: 'Delivery', barra: 'Barra', aparte: 'Cuenta aparte', mesa: 'Mesa' } as const)[mesa.tipo] : 'Mesa'}</div><h2>{mesa.temporal ? mesa.nombre : mesa.numero}{juntasDe(mesa.id).length > 0 && <span className="juntas-h"> + {juntasDe(mesa.id).map((x) => x.numero).join(' + ')}</span>}</h2></div><button className="btn sm ghost" onClick={() => setSel(null)}>Cerrar</button></div>
         {mesa.estado !== 'libre' ? <dl className="kv">
