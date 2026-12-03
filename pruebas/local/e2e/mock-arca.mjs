@@ -16,7 +16,7 @@ if (!existsSync(CA)) {
 const tas = new Map()          // cert sujeto → {token, vence}
 const tokens = new Map()       // token → cuit
 const comps = new Map()        // "pv-tipo" → [{nro, total, fecha, docTipo, docNro, cae, vto}]
-let cortar = false
+let cortar = false, caido = false   // caido: no contesta nada (ARCA caído)
 const log = (...a) => console.log('[arca]', ...a)
 
 const tag = (x, n) => { const m = new RegExp(`<(?:[\\w-]+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${n}>`).exec(x); return m ? m[1].trim() : null }
@@ -102,7 +102,8 @@ function wsfe(accion, xml, res) {
 createServer((req, res) => {
   let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
     let r
-    if (req.url.startsWith('/control')) { cortar = !!JSON.parse(b || '{}').cortar; r = [200, '{"ok":true}'] }
+    if (req.url.startsWith('/control')) { const o = JSON.parse(b || '{}'); cortar = !!o.cortar; if ('caido' in o) caido = !!o.caido; r = [200, '{"ok":true}'] }
+    else if (caido && (req.url.startsWith('/wsaa') || req.url.startsWith('/wsfe'))) { log('ARCA caído a propósito'); res.socket.destroy(); return }
     else if (req.url.startsWith('/firmar')) {
       const f = join(DIR, `csr-${Date.now()}`)
       writeFileSync(f + '.csr', b)

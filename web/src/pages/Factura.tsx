@@ -9,7 +9,7 @@ interface Pub {
   tipo: 11 | 13; punto_venta: number; numero: number; fecha: string; total: number; doc_tipo: number; doc_nro: number; receptor: string | null
   cond_iva_receptor: number; cae: string; cae_vence: string; ambiente: string; anulada: boolean
   emisor: { cuit: string; razon_social: string; nombre_fantasia: string | null; domicilio: string | null; iibb: string | null; inicio_actividades: string | null }
-  asociada: { tipo: number; punto_venta: number; numero: number; fecha: string } | null
+  asociada: { tipo: number; punto_venta: number; numero: number; fecha: string; total?: number } | null; motivo?: string | null
   mesa: number | null; subtotal: number | null; descuento_pct: number | null; items: { nombre: string; cantidad: number; precio: number }[]
 }
 const fechaAr = (f: string | null) => (f ? `${fechaCorta(f)}/${f.slice(0, 4)}` : '—')
@@ -63,14 +63,14 @@ export default function Factura() {
         {f.doc_tipo !== 99 && <div><span className="muted">{DOC[f.doc_tipo]}:</span> {f.doc_tipo === 80 ? cuitLindo(f.doc_nro) : f.doc_nro}</div>}
         <div><span className="muted">Condición frente al IVA:</span> {COND_IVA[f.cond_iva_receptor] ?? f.cond_iva_receptor}</div>
         <div><span className="muted">Condición de venta:</span> Contado</div>
-        {f.asociada && <div><span className="muted">Anula:</span> {TIPO_FACTURA[f.asociada.tipo]} {numeroFactura(f.asociada.punto_venta, f.asociada.numero)} del {fechaAr(f.asociada.fecha)}</div>}
+        {f.asociada && <div><span className="muted">{f.asociada.total != null && Number(f.total) < Number(f.asociada.total) - 0.009 ? 'Corrige en parte:' : 'Anula:'}</span> {TIPO_FACTURA[f.asociada.tipo]} {numeroFactura(f.asociada.punto_venta, f.asociada.numero)} del {fechaAr(f.asociada.fecha)}</div>}
       </section>
       {conDetalle ? <table className="fac-items"><thead><tr><th>Cant.</th><th>Detalle</th><th className="r">Precio</th><th className="r">Importe</th></tr></thead><tbody>
         {f.items.map((i, k) => <tr key={k}><td className="mono">{i.cantidad}</td><td>{i.nombre}</td><td className="r mono">{plata(i.precio)}</td><td className="r mono">{plata(i.cantidad * i.precio)}</td></tr>)}
         {desc > 0 && <><tr><td /><td>Subtotal</td><td /><td className="r mono">{plata(f.subtotal)}</td></tr>
           <tr><td /><td>Descuento {desc} %</td><td /><td className="r mono">−{plata(Number(f.subtotal) - Number(f.total))}</td></tr></>}
       </tbody></table>
-        : <table className="fac-items"><tbody><tr><td>{f.tipo === 13 ? 'Anulación de la operación' : 'Consumo'}{f.mesa ? ` · mesa ${f.mesa}` : ''}</td><td className="r mono">{plata(f.total)}</td></tr></tbody></table>}
+        : <table className="fac-items"><tbody><tr><td>{f.tipo === 13 ? (f.motivo || 'Anulación de la operación') : 'Consumo'}{f.mesa ? ` · mesa ${f.mesa}` : ''}</td><td className="r mono">{plata(f.total)}</td></tr></tbody></table>}
       <div className="fac-total"><span>TOTAL</span><b className="mono">{plata(f.total)}</b></div>
       <div className="fac-pie">
         {qr && <img src={qr} width={110} height={110} alt="QR de ARCA para verificar el comprobante" />}

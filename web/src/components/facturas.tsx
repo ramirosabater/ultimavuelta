@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { COND_IVA, TIPO_FACTURA, facturarTicket, linkFactura, numeroFactura, type Receptor } from '../lib/factura'
+import { useEffect, useState } from 'react'
+import { COND_IVA, DOC, TIPO_FACTURA, facturarTicket, linkFactura, numeroFactura, type Receptor } from '../lib/factura'
+import { invocar, supabase } from '../lib/supabase'
 import { plata } from '../lib/formato'
 import type { Factura } from '../lib/tipos'
 import { Modal, Pill } from './ui'
@@ -9,7 +10,7 @@ export function CamposReceptor({ r, set, total, tope }: { r: Receptor; set: (r: 
   const nro = (r.doc_nro ?? '').replace(/\D/g, '')
   const obligatorio = total >= tope
   const [abierto, setAbierto] = useState(obligatorio || !!nro)
-  if (!abierto && !obligatorio) return <div className="stack" style={{ gap: 4 }}>
+  if (!abierto && !obligatorio && !nro && !(r.receptor ?? '').trim()) return <div className="stack" style={{ gap: 4 }}>
     <button type="button" className="btn sm" id="fc-abrir" style={{ alignSelf: 'flex-start' }} onClick={() => setAbierto(true)}>👤 ¿La necesita a su nombre? Cargar nombre y DNI o CUIT</button>
     <small className="muted">Si no se carga nada, sale a <b>Consumidor final</b>.</small></div>
   return <div className="stack" style={{ gap: 8 }}>
@@ -87,4 +88,60 @@ export function EstadoFacturaTicket({ fs, sinFactura, onFacturar, onAnular, onSi
     {onFacturar && <button className="btn sm" onClick={onFacturar}>{pendiente ? 'Reintentar' : 'Facturar'}</button>}
     {onSinFactura && !pendiente && <button className="btn sm ghost" title="Marcarla como venta sin factura" onClick={onSinFactura}>No facturar</button>}
   </span>
+}
+
+const MOTIVOS_NC = ['Error en los datos del cliente', 'Se cobró de más', 'Devolución', 'Se facturó por error']
+
+/** Nota de crédito de una factura: por todo lo que queda o por una parte, con motivo */
+export function NotaCredito({ f, hechas: dadas, onCerrar, onListo }: { f: Factura; hechas?: number; onCerrar: () => void; onListo: () => void }) {
+  // Lo que ya tiene en notas de crédito (si no vino, se busca)
+  const [cargadas, setCargadas] = useState<number | null>(null)
+  useEffect(() => {
+    if (dadas != null) return
+    supabase.from('facturas').select('total').eq('asociada_id', f.id).eq('tipo', 13).eq('estado', 'autorizada')
+      .then(({ data }) => setCargadas(((data ?? []) as { total: number }[]).reduce((t, x) => t + Number(x.total), 0)))
+  }, [dadas, f.id])
+  const hechas = dadas ?? cargadas ?? 0
+  const resto = Math.round((Number(f.total) - hechas) * 100) / 100
+  const [parte, setParte] = useState(false)
+  const [monto, setMonto] = useState('')
+  const [motivo, setMotivo] = useState('')
+  const [hecha, setHecha] = useState<Factura | null>(null)
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const m = parte ? Number(monto) || 0 : resto
+  const valido = m > 0 && m <= resto + 0.001 && motivo.trim().length >= 3
+  async function hacer() {
+    setOcupado(true); setError('')
+    const r = await invocar<{ factura: Factura }>('arca', { accion: 'anular', factura_id: f.id, monto: parte ? m : undefined, motivo: motivo.trim() })
+    setOcupado(false)
+    if (r.error) setError(r.error); else { setHecha(r.data!.factura); onListo() }
+  }
+  const num = `C ${numeroFactura(f.punto_venta, f.numero)}`
+  if (hecha || error) return <Modal titulo={`Nota de crédito · ${num}`} onCerrar={onCerrar}>
+    {hecha ? <ResultadoFactura f={hecha} error="" /> : <div className="stack">
+      <div className="aviso bad" role="alert">{error}</div>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{/conexión|caído|lento/i.test(error) ? 'Queda en la Caja, en “Facturas pendientes de ARCA”, para reintentarla cuando ARCA vuelva.' : 'Revisá el motivo del error y probá de nuevo.'}</p>
+      <button className="btn pri" disabled={ocupado} onClick={() => { setError(''); hacer() }}>{ocupado ? 'Probando…' : 'Reintentar'}</button></div>}
+  </Modal>
+  return <Modal titulo={`Nota de crédito · ${num}`} onCerrar={onCerrar}
+    pie={<><span className="grow" /><button className="btn pri danger" id="nc-ok" disabled={ocupado || !valido} onClick={hacer}>{ocupado ? 'Pidiendo a ARCA…' : `Hacer nota de crédito por ${plata(m)}`}</button></>}>
+    <dl className="kv"><dt>Factura</dt><dd className="mono">{num}{f.ambiente === 'homologacion' && <> <Pill>prueba</Pill></>}</dd>
+      <dt>Importe</dt><dd className="mono">{plata(Number(f.total))}</dd>
+      {hechas > 0 && <><dt>Ya tiene notas de crédito</dt><dd className="mono">−{plata(hechas)}</dd></>}
+      {(f.receptor || f.doc_tipo !== 99) && <><dt>Cliente</dt><dd>{f.receptor || '—'}{f.doc_tipo !== 99 && <small className="muted"> · {DOC[f.doc_tipo]} {f.doc_nro}</small>}</dd></>}</dl>
+    <div className="campo">¿Por cuánto?
+      <div className="opts" id="nc-tipo">
+        <button type="button" className="opt" aria-pressed={!parte} onClick={() => setParte(false)}>Por {hechas > 0 ? 'lo que queda' : 'el total'}<small className="muted" style={{ display: 'block', fontWeight: 400 }}>{plata(resto)} · anula la factura</small></button>
+        <button type="button" className="opt" aria-pressed={parte} onClick={() => setParte(true)}>Por una parte<small className="muted" style={{ display: 'block', fontWeight: 400 }}>un plato devuelto, un precio mal cobrado</small></button>
+      </div>
+      {parte && <input id="nc-monto" type="number" min={0} max={resto} inputMode="decimal" placeholder={`Hasta ${plata(resto)}`} value={monto} onChange={(e) => setMonto(e.target.value)} autoFocus />}
+      {parte && m > resto + 0.001 && <small style={{ color: 'var(--crit)' }}>Puede ser de hasta {plata(resto)}.</small>}
+    </div>
+    <div className="campo">Motivo
+      <div className="chips">{MOTIVOS_NC.map((x) => <button key={x} type="button" className="chip" aria-pressed={motivo === x} onClick={() => setMotivo(x)}>{x}</button>)}</div>
+      <input id="nc-motivo" maxLength={200} placeholder="O escribilo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+    </div>
+    <small className="muted">{!parte ? 'La factura queda anulada. Si era un error de datos, después se vuelve a facturar el cobro con los datos correctos.' : 'La factura sigue valiendo por el resto.'} La nota de crédito sale impresa con el motivo. No mueve plata: si devolviste dinero, anotalo como gasto de caja.</small>
+  </Modal>
 }

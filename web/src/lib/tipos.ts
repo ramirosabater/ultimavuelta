@@ -100,7 +100,7 @@ export interface Factura {
   id: number; codigo: string; ticket_id: number | null; tipo: 11 | 13; punto_venta: number; numero: number | null; fecha: string; total: number
   doc_tipo: number; doc_nro: number; receptor: string | null; cond_iva_receptor: number; estado: 'pendiente' | 'autorizada' | 'rechazada'
   cae: string | null; cae_vence: string | null; error: string | null; observaciones: string | null; ambiente: 'homologacion' | 'produccion'
-  asociada_id: number | null; anulada: boolean; creado: string
+  asociada_id: number | null; anulada: boolean; creado: string; motivo?: string | null
 }
 export interface ConfigFacturacion {
   cuit: string | null; razon_social: string | null; nombre_fantasia: string | null; domicilio: string | null; iibb: string | null

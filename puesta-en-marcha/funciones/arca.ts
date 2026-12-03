@@ -269,6 +269,7 @@ interface Factura {
 interface Pedido {
   accion?: string; ambiente?: Ambiente; certificado?: string; nueva?: boolean
   ticket_id?: number; doc_tipo?: number; doc_nro?: string | number; receptor?: string; cond_iva?: number; factura_id?: number
+  monto?: number; motivo?: string   // nota de crédito: por una parte (sin monto, por todo lo que queda) y por qué
 }
 
 const db = admin()
@@ -353,7 +354,17 @@ async function autorizar(c: Config, cred: Credencial, f: Factura, asociado?: Fac
         estado: 'autorizada', cae: r.cae, cae_vence: deArca(r.caeVence), error: null, observaciones: r.observaciones.join(' · ') || null,
       }).eq('id', f.id).select().single())
     }
-    if (r.errores.some((e) => e.code === 10016)) continue
+    if (r.errores.some((e) => e.code === 10016)) {
+      // "Ese número ya está usado": puede ser que sea ESTA factura (se cortó la respuesta y el pedido se reenvió solo).
+      // Si en ARCA el número es de este importe y este cliente, es la nuestra: se adopta en vez de hacer otra.
+      const ya = await consultar(c.ambiente, cred, f.punto_venta, f.tipo, numero)
+      if (ya?.cae && Math.abs(ya.total - Number(f.total)) < 0.01 && ya.docNro === Number(f.doc_nro)) {
+        const { data, error } = await db.from('facturas').update({ estado: 'autorizada', cae: ya.cae, cae_vence: deArca(ya.caeVence), fecha: deArca(ya.fecha) ?? f.fecha, error: null })
+          .eq('id', f.id).select().single()
+        if (!error && data) return data as Factura   // si otra factura ya tiene ese número, no es la nuestra: se sigue con el próximo
+      }
+      continue
+    }
     const motivo = [...r.errores.map((e) => `${e.code}: ${e.msg}`), ...r.observaciones].join(' · ') || 'ARCA la rechazó sin decir por qué.'
     await leer(db.from('facturas').update({ estado: 'rechazada', error: motivo, numero: null }).eq('id', f.id))
     throw new ErrorArca(`ARCA rechazó la factura: ${motivo}`)
@@ -392,19 +403,26 @@ async function anular(p: Pedido, usuario: string) {
   const c = await config()
   listo(c)
   const f = await leer<Factura | null>(db.from('facturas').select('*').eq('id', Number(p.factura_id)).maybeSingle())
-  if (!f || f.tipo !== 11 || f.estado !== 'autorizada') throw new ErrorArca('Solo se anula una factura autorizada.')
-  if (f.anulada) throw new ErrorArca('Esa factura ya tiene su nota de crédito.')
+  if (!f || f.tipo !== 11 || f.estado !== 'autorizada') throw new ErrorArca('Solo se hace nota de crédito de una factura autorizada.')
   if (f.ambiente !== c.ambiente) throw new ErrorArca('Esa factura es de otro ambiente de ARCA.')
-  const cred = await credencial(c)
-  let nc = (await leer<Factura[]>(db.from('facturas').select('*').eq('asociada_id', f.id).eq('tipo', 13).neq('estado', 'rechazada')))[0]
+  // Las notas de crédito que ya tiene: puede tener varias (por partes), hasta el total de la factura
+  const ncs = await leer<Factura[]>(db.from('facturas').select('*').eq('asociada_id', f.id).eq('tipo', 13).neq('estado', 'rechazada'))
+  const hechas = ncs.filter((x) => x.estado === 'autorizada').reduce((t, x) => t + Number(x.total), 0)
+  let nc = ncs.find((x) => x.estado === 'pendiente')   // quedó a medias (ARCA no contestó): se termina esa primero
   if (!nc) {
+    const resto = Math.round((Number(f.total) - hechas) * 100) / 100
+    if (resto <= 0) throw new ErrorArca('Esa factura ya tiene notas de crédito por todo su importe.')
+    const monto = p.monto != null && Number(p.monto) > 0 ? Math.round(Number(p.monto) * 100) / 100 : resto
+    if (monto > resto + 0.001) throw new ErrorArca(`La nota de crédito puede ser de hasta ${plata(resto)}.`)
     nc = await leer<Factura>(db.from('facturas').insert({
-      tipo: 13, punto_venta: f.punto_venta, fecha: hoyArg(), total: f.total, doc_tipo: f.doc_tipo, doc_nro: f.doc_nro,
-      cond_iva_receptor: f.cond_iva_receptor, ambiente: f.ambiente, asociada_id: f.id, creado_por: usuario,
+      tipo: 13, punto_venta: f.punto_venta, fecha: hoyArg(), total: monto, doc_tipo: f.doc_tipo, doc_nro: f.doc_nro, receptor: (f as Factura & { receptor?: string | null }).receptor ?? null,
+      cond_iva_receptor: f.cond_iva_receptor, ambiente: f.ambiente, asociada_id: f.id, creado_por: usuario, motivo: (p.motivo ?? '').trim().slice(0, 200) || null,
     }).select().single())
   }
+  // Queda anotada como pendiente antes de hablar con ARCA
+  const cred = await credencial(c)
   if (nc.estado !== 'autorizada') nc = await autorizar(c, cred, nc, f)
-  await leer(db.from('facturas').update({ anulada: true }).eq('id', f.id))
+  if (hechas + Number(nc.total) >= Number(f.total) - 0.009) await leer(db.from('facturas').update({ anulada: true }).eq('id', f.id))
   return nc
 }
 

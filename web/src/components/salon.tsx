@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { rpc, tabla, useConsulta } from '../lib/datos'
 import { supabase } from '../lib/supabase'
 import { fecha, jornada, plata } from '../lib/formato'
@@ -125,6 +125,14 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
   const [propina, setPropina] = useState('')
   const [pagos, setPagos] = useState<Pago[] | null>(null)   // null: un solo medio
   const [cliente, setCliente] = useState<number | null>(null)   // con "Cuenta corriente"
+  // Al elegir el cliente de cuenta corriente, la factura (si se hace) sale a su nombre
+  useEffect(() => {
+    if (!cliente) return
+    supabase.from('clientes').select('nombre, documento').eq('id', cliente).single().then(({ data }) => {
+      const c = data as { nombre: string; documento: string | null } | null
+      if (c) setReceptor((r) => (r.receptor || r.doc_nro ? r : { ...r, receptor: c.nombre, doc_nro: c.documento ?? '' }))
+    })
+  }, [cliente])
   const [aCuenta, setACuenta] = useState<{ cliente: string; saldo: number; a_cuenta: number } | null>(null)
   const { correr, ocupado } = useAccion()
   const agrupados = useMemo(() => {

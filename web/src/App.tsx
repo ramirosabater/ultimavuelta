@@ -29,6 +29,7 @@ const TCostos = lazy(() => import('./pages/tableros/Costos'))
 const TFinanzas = lazy(() => import('./pages/tableros/Finanzas'))
 const Proveedores = lazy(() => import('./pages/admin/Proveedores'))
 const Clientes = lazy(() => import('./pages/admin/Clientes'))
+const Facturas = lazy(() => import('./pages/admin/Facturas'))
 const Gastos = lazy(() => import('./pages/admin/Gastos'))
 const Cuentas = lazy(() => import('./pages/admin/Cuentas'))
 const Usuarios = lazy(() => import('./pages/admin/Usuarios'))
@@ -84,6 +85,7 @@ function Privado() {
         <Route index element={<Navigate to="gastos" replace />} />
         <Route path="proveedores" element={<Solo roles={G}><Proveedores /></Solo>} />
         <Route path="clientes" element={<Solo roles={G}><Clientes /></Solo>} />
+        <Route path="facturas" element={<Solo roles={G}><Facturas /></Solo>} />
         <Route path="gastos" element={<Solo roles={G}><Gastos /></Solo>} />
         <Route path="cuentas" element={<Solo roles={G}><Cuentas /></Solo>} />
         <Route path="usuarios" element={<Solo roles={['admin']}><Usuarios /></Solo>} />

@@ -76,19 +76,37 @@ await rest('admin', '/facturacion?id=eq.1', { method: 'PATCH', body: JSON.string
 // 6. Se corta la conexión justo después de que ARCA autoriza: al reintentar la recupera sin duplicar
 await fetch(`${ARCA}/control`, { method: 'POST', body: '{"cortar":true}' })
 r = await arca('mozo', { accion: 'facturar', ticket_id: t3.id })
-ok(r.sin_conexion === true, 'se corta: ' + r.error)
-const pend = (await rest('admin', `/facturas?ticket_id=eq.${t3.id}`)).data
-ok(pend.length === 1 && pend[0].estado === 'pendiente' && pend[0].numero === 3, 'queda pendiente con el número 3')
-r = await arca('mozo', { accion: 'facturar', ticket_id: t3.id })
-ok(r.factura?.estado === 'autorizada' && r.factura.numero === 3 && r.factura.id === pend[0].id, 'al reintentar recupera la 3 con su CAE, sin hacer otra')
+if (r.sin_conexion) {   // la conexión se cortó y no se reenvió: queda pendiente y se recupera al reintentar
+  const pend = (await rest('admin', `/facturas?ticket_id=eq.${t3.id}`)).data
+  ok(pend.length === 1 && pend[0].estado === 'pendiente' && pend[0].numero === 3, 'se corta: queda pendiente con el número 3')
+  r = await arca('mozo', { accion: 'facturar', ticket_id: t3.id })
+  ok(r.factura?.estado === 'autorizada' && r.factura.numero === 3 && r.factura.id === pend[0].id, 'al reintentar recupera la 3 con su CAE, sin hacer otra')
+} else {                // el pedido se reenvió solo (ARCA dice "número usado"): reconoce que la 3 es la suya
+  ok(r.factura?.estado === 'autorizada' && r.factura.numero === 3, `se corta y se reenvía solo: adopta la 3 en vez de hacer otra (${r.factura?.numero ?? r.error})`)
+}
+ok((await rest('admin', `/facturas?ticket_id=eq.${t3.id}&tipo=eq.11`)).data.length === 1, 'una sola factura para ese cobro')
 
 // 7. Nota de crédito y volver a facturar
 r = await arca('mozo', { accion: 'anular', factura_id: f1.id }); ok(r.status === 403, 'el mozo no anula')
 r = await arca('encargado', { accion: 'anular', factura_id: f1.id })
 ok(r.factura?.tipo === 13 && r.factura.numero === 1 && r.factura.estado === 'autorizada', `nota de crédito C 0003-${r.factura?.numero} (${r.error ?? 'ok'})`)
-r = await arca('encargado', { accion: 'anular', factura_id: f1.id }); ok(/ya tiene su nota/.test(r.error ?? ''), 'no se anula dos veces')
+r = await arca('encargado', { accion: 'anular', factura_id: f1.id }); ok(/todo su importe/.test(r.error ?? ''), 'no se anula dos veces')
 r = await arca('mozo', { accion: 'facturar', ticket_id: t1.id })
 ok(r.factura?.numero === 4 && r.factura.id !== f1.id, 'el ticket anulado se puede volver a facturar: 0003-4')
+
+// 7b. Nota de crédito por una parte, con motivo, y después por lo que queda
+const f4 = r.factura
+r = await arca('encargado', { accion: 'anular', factura_id: f4.id, monto: Number(f4.total) + 1 }); ok(/hasta/.test(r.error ?? ''), 'no deja una nota de crédito mayor a la factura: ' + r.error)
+r = await arca('encargado', { accion: 'anular', factura_id: f4.id, monto: 1000, motivo: 'Se cobró de más una cerveza' })
+ok(r.factura?.tipo === 13 && Number(r.factura.total) === 1000 && r.factura.numero === 2, `nota de crédito parcial de $1000: 0003-${r.factura?.numero} (${r.error ?? 'ok'})`)
+const ncPub = await rest('anon', '/rpc/factura_publica', { method: 'POST', body: JSON.stringify({ p_codigo: r.factura?.codigo }) })
+ok(ncPub.data?.motivo === 'Se cobró de más una cerveza' && Number(ncPub.data.asociada?.total) === Number(f4.total), 'la nota de crédito impresa muestra el motivo y la factura que corrige')
+ok((await rest('admin', `/facturas?id=eq.${f4.id}&select=anulada`)).data[0].anulada === false, 'con una parcial la factura sigue viva')
+r = await arca('encargado', { accion: 'anular', factura_id: f4.id, motivo: 'Devolución' })
+ok(r.factura?.tipo === 13 && Math.abs(Number(r.factura.total) - (Number(f4.total) - 1000)) < 0.01, `la segunda nota de crédito es por lo que queda: ${r.factura?.total}`)
+ok((await rest('admin', `/facturas?id=eq.${f4.id}&select=anulada`)).data[0].anulada === true, 'con todo el importe la factura queda anulada')
+r = await arca('mozo', { accion: 'facturar', ticket_id: t1.id })
+ok(r.factura?.estado === 'autorizada' && r.factura.id !== f4.id, `y el ticket se puede volver a facturar: 0003-${r.factura?.numero}`)
 
 // 8. La factura pública (sin usuario) y lo que ve cada rol
 const pub = await rest('anon', '/rpc/factura_publica', { method: 'POST', body: JSON.stringify({ p_codigo: r.factura.codigo }) })
@@ -96,7 +114,7 @@ ok(pub.data?.cae === r.factura.cae && pub.data.emisor.cuit === '20123456786' && 
 const nada = await rest('anon', '/rpc/factura_publica', { method: 'POST', body: JSON.stringify({ p_codigo: 'inventado12345' }) })
 ok(nada.data === null, 'con un código inventado no se ve nada')
 ok((await rest('anon', '/facturas')).status >= 400, 'sin usuario no se listan facturas')
-ok((await rest('mozo', '/facturas')).data.length === 5, 'el mozo ve las facturas (para imprimirlas)')
+ok((await rest('mozo', '/facturas')).data.length >= 5, 'el mozo ve las facturas (para imprimirlas)')
 r = await rest('mozo', `/facturas?id=eq.${f1.id}`, { method: 'PATCH', body: JSON.stringify({ cae: '1' }) })
 ok(r.status >= 400, 'nadie cambia una factura desde la app')
 const sug = await rest('admin', '/rpc/sugerencias_ayudante', { method: 'POST', body: JSON.stringify({ p_area: 'caja' }) })
@@ -113,6 +131,21 @@ await rest('mozo', '/rpc/ticket_sin_factura', { method: 'POST', body: JSON.strin
 ok((await rest('admin', `/tickets?id=eq.${t2.id}&select=sin_factura`)).data[0].sin_factura === true, 'el mozo marca una venta sin factura')
 r = await arca('admin', { accion: 'facturar', ticket_id: t2.id })
 ok((await rest('admin', `/tickets?id=eq.${t2.id}&select=sin_factura`)).data[0].sin_factura === false, 'si después se factura, deja de estar marcada')
+
+// 10. ARCA caído: la factura queda pendiente, se sigue cobrando, y al volver se reintenta
+const tc = (await rest('admin', '/tickets?select=id,total&order=id.desc&limit=1')).data[0]
+await fetch(`${ARCA}/control`, { method: 'POST', body: '{"caido":true}' })
+await rest('admin', '/facturacion_secreto?id=eq.1', { method: 'PATCH', body: JSON.stringify({ ta: {} }) })   // que tenga que volver a entrar (WSAA caído también)
+r = await arca('mozo', { accion: 'facturar', ticket_id: tc.id })
+ok(r.sin_conexion === true && /conexión/.test(r.error ?? ''), 'con ARCA caído avisa: ' + r.error)
+const pc = (await rest('admin', `/facturas?ticket_id=eq.${tc.id}&tipo=eq.11`)).data
+ok(pc.length === 1 && pc[0].estado === 'pendiente', 'la factura queda anotada como pendiente aunque no pudo ni entrar a ARCA')
+const lp = (await rest('admin', '/rpc/facturas_pendientes', { method: 'POST', body: '{}' })).data
+ok(lp.some((x) => x.ticket_id === tc.id && x.estado === 'pendiente'), 'aparece en Facturas pendientes de ARCA')
+await fetch(`${ARCA}/control`, { method: 'POST', body: '{"caido":false}' })
+r = await arca('mozo', { accion: 'facturar', ticket_id: tc.id })
+ok(r.factura?.estado === 'autorizada' && r.factura.id === pc[0].id, `cuando ARCA vuelve, se reintenta y sale: 0003-${r.factura?.numero}`)
+ok(!(await rest('admin', '/rpc/facturas_pendientes', { method: 'POST', body: '{}' })).data.some((x) => x.ticket_id === tc.id), 'y deja de estar pendiente')
 
 console.log(fallas ? `${fallas} FALLAS` : 'FACTURACIÓN SIN ERRORES')
 process.exit(fallas ? 1 : 0)

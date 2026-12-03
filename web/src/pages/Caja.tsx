@@ -1,12 +1,11 @@
 import { FacturasPendientes } from '../components/facturasPendientes'
 import { useState } from 'react'
 import { rpc, tabla, useConsulta, useEnVivo } from '../lib/datos'
-import { invocar, supabase } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
 import { duracion, fecha, hhmm, jornada, minutosDesde, plata } from '../lib/formato'
 import type { Cuenta, Factura, Gasto, Jornada, MedioPago, Mesa, Pedido, Ticket } from '../lib/tipos'
 import type { EstadoFacturacion } from '../lib/factura'
-import { numeroFactura } from '../lib/factura'
-import { EstadoFacturaTicket, FacturarTicket } from '../components/facturas'
+import { EstadoFacturaTicket, FacturarTicket, NotaCredito } from '../components/facturas'
 import { Cobrar } from '../components/salon'
 import { AutoVacio } from '../components/Autos'
 import { Cabeza, Modal, Pill, Stat, useAccion, useToast } from '../components/ui'
@@ -51,6 +50,7 @@ export default function Caja() {
   const { correr } = useAccion()
   const avisar = useToast()
   const [ventana, setVentana] = useState<Ventana>(null)
+  const [nc, setNc] = useState<Factura | null>(null)   // nota de crédito de una factura
 
   if (error) return <div className="aviso bad">{error}</div>
   if (!datos) return <p className="cargando">Cargando la caja…</p>
@@ -84,6 +84,7 @@ export default function Caja() {
         : <Pill tono="ok">Caja cerrada {hhmm(jor!.cerrada_en!)}</Pill>}
     </Cabeza>
     {factOn && <FacturasPendientes tope={fac?.tope ?? 10000000} onCambio={recargar} />}
+    {nc && <NotaCredito f={nc} onCerrar={() => setNc(null)} onListo={recargar} />}
     <div className="stats" style={{ marginBottom: 16 }}>
       <Stat label="Vendido" valor={plata(total)} /><Stat label="Mesas cobradas" valor={tickets.length} />
       <Stat label="Efectivo" valor={plata(efectivo)} /><Stat label="Gastos de caja" valor={plata(egresos)} />
@@ -124,8 +125,7 @@ export default function Caja() {
         {movs.map((x, i) => <tr key={i}><td className="mono">{hhmm(x.h)}</td><td>{x.txt}{x.t && <button className="btn sm ghost" style={{ marginLeft: 6 }} title="Imprimir ticket" onClick={() => imprimirTicket(x.t!.id).catch((e) => avisar(e instanceof Error ? e.message : String(e)))}>🧾 Ticket</button>}</td><td className="muted">{x.med}</td><td className="r mono" style={x.m < 0 ? { color: 'var(--crit)' } : undefined}>{plata(x.m)}</td>
           {factOn && <td>{x.t && Number(x.t.total) > 0 && <EstadoFacturaTicket fs={facturasDe(x.t.id)} sinFactura={x.t.sin_factura} onFacturar={() => setVentana({ facturar: x.t! })}
             onSinFactura={() => correr(async () => { await rpc('ticket_sin_factura', { p_ticket: x.t!.id, p_valor: true }); recargar() }, 'Marcada sin factura')}
-            onAnular={(f) => { if (window.confirm(`¿Anular la factura ${numeroFactura(f.punto_venta, f.numero)} de ${plata(f.total)}? Se hace una nota de crédito en ARCA y después la podés volver a facturar.`))
-              correr(async () => { const r = await invocar('arca', { accion: 'anular', factura_id: f.id }); if (r.error) throw new Error(r.error); recargar() }, 'Factura anulada con nota de crédito') }} />}</td>}</tr>)}
+            onAnular={(f) => setNc(f)} />}</td>}</tr>)}
       </tbody></table></div> : <div className="kempty">Sin cobros todavía. Los tickets aparecen acá al cobrar una mesa.</div>}
     </section>
 

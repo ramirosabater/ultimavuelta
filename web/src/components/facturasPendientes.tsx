@@ -1,12 +1,13 @@
 // Las facturas que no se pudieron hacer (ARCA caído o lento, o rechazadas): para reintentarlas desde la Caja
 import { useState } from 'react'
 import { rpc, useConsulta } from '../lib/datos'
-import { facturarTicket } from '../lib/factura'
+import { facturarTicket, numeroFactura } from '../lib/factura'
+import { invocar } from '../lib/supabase'
 import { fechaCorta, hhmm, plata } from '../lib/formato'
 import { FacturarTicket } from './facturas'
 import { Pill, useAccion } from './ui'
 
-interface Pend { id: number; ticket_id: number; jornada: string; hora: string; total: number; mesa: string | null; estado: 'pendiente' | 'rechazada'; error: string | null }
+interface Pend { id: number; tipo?: number; asociada_id?: number; asociada_numero?: number; asociada_pv?: number; motivo?: string | null; ticket_id: number; jornada: string; hora: string; total: number; mesa: string | null; estado: 'pendiente' | 'rechazada'; error: string | null }
 
 export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio: () => void }) {
   const d = useConsulta(() => rpc<Pend[]>('facturas_pendientes').catch(() => [] as Pend[]))
@@ -19,12 +20,17 @@ export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio:
   const pendientes = lista.filter((p) => p.estado === 'pendiente')
   const listo = () => { d.recargar(); onCambio() }
 
+  // Una factura se vuelve a pedir; una nota de crédito, también (sobre su factura)
+  const reintentar = async (p: Pend) => {
+    if (p.tipo === 13) { const r = await invocar('arca', { accion: 'anular', factura_id: p.asociada_id }); if (r.error) throw new Error(r.error) }
+    else await facturarTicket(p.ticket_id)
+  }
   // De a una, en orden; si ARCA sigue sin contestar, se corta (no tiene sentido seguir)
   async function todas() {
     setRes(null); let ok = 0, mal = ''
     for (const [i, p] of pendientes.entries()) {
       setProgreso(`Haciendo ${i + 1} de ${pendientes.length}…`)
-      try { await facturarTicket(p.ticket_id); ok++ } catch (e) { mal = e instanceof Error ? e.message : String(e); if (/conexión|caído|lento|respondió con error/i.test(mal)) break }
+      try { await reintentar(p); ok++ } catch (e) { mal = e instanceof Error ? e.message : String(e); if (/conexión|caído|lento|respondió con error/i.test(mal)) break }
     }
     setProgreso(''); setRes({ ok, mal }); listo()
   }
@@ -38,11 +44,11 @@ export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio:
     {res && <div className={`aviso ${res.mal ? 'warn' : 'ok'}`} style={{ marginBottom: 8 }}>{res.ok ? `Se hicieron ${res.ok}. ` : ''}{res.mal ? `Faltan: ${res.mal}` : 'Listo, no quedan pendientes.'}</div>}
     <div className="rows">{lista.map((p) => <div key={p.id} className="row" style={{ flexWrap: 'wrap' }}>
       <span className="muted mono" style={{ fontSize: 13 }}>{fechaCorta(p.jornada)} {hhmm(p.hora)}</span>
-      <span className="grow"><b>Ticket N° {p.ticket_id}</b>{p.mesa && <small className="muted"> · {p.mesa}</small>}
+      <span className="grow">{p.tipo === 13 ? <><b>Nota de crédito</b><small className="muted"> de la C {numeroFactura(p.asociada_pv ?? 0, p.asociada_numero ?? 0)}{p.motivo ? ` · ${p.motivo}` : ''}</small></> : <b>Ticket N° {p.ticket_id}</b>}{p.mesa && <small className="muted"> · {p.mesa}</small>}
         {p.estado === 'rechazada' ? <><br /><small style={{ color: 'var(--crit)' }}>ARCA la rechazó: {p.error}</small></> : <> <Pill tono="warn">sin respuesta de ARCA</Pill></>}</span>
       <span className="num mono">{plata(Number(p.total))}</span>
       {p.estado === 'pendiente'
-        ? <button className="btn sm" disabled={ocupado || !!progreso} onClick={() => correr(async () => { await facturarTicket(p.ticket_id); listo() }, `Factura del ticket ${p.ticket_id} hecha`)}>Reintentar</button>
+        ? <button className="btn sm" disabled={ocupado || !!progreso} onClick={() => correr(async () => { await reintentar(p); listo() }, p.tipo === 13 ? 'Nota de crédito hecha' : `Factura del ticket ${p.ticket_id} hecha`)}>Reintentar</button>
         : <><button className="btn sm" onClick={() => setRehacer(p)}>Corregir y facturar</button>
           <button className="btn sm ghost" disabled={ocupado} title="Marcarla como venta sin factura" onClick={() => correr(async () => { await rpc('ticket_sin_factura', { p_ticket: p.ticket_id, p_valor: true }); listo() }, 'Marcada sin factura')}>No facturar</button></>}
     </div>)}</div>
