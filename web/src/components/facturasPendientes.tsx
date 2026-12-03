@@ -1,0 +1,51 @@
+// Las facturas que no se pudieron hacer (ARCA caído o lento, o rechazadas): para reintentarlas desde la Caja
+import { useState } from 'react'
+import { rpc, useConsulta } from '../lib/datos'
+import { facturarTicket } from '../lib/factura'
+import { fechaCorta, hhmm, plata } from '../lib/formato'
+import { FacturarTicket } from './facturas'
+import { Pill, useAccion } from './ui'
+
+interface Pend { id: number; ticket_id: number; jornada: string; hora: string; total: number; mesa: string | null; estado: 'pendiente' | 'rechazada'; error: string | null }
+
+export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio: () => void }) {
+  const d = useConsulta(() => rpc<Pend[]>('facturas_pendientes').catch(() => [] as Pend[]))
+  const [rehacer, setRehacer] = useState<Pend | null>(null)
+  const [progreso, setProgreso] = useState('')
+  const [res, setRes] = useState<{ ok: number; mal: string } | null>(null)
+  const { correr, ocupado } = useAccion()
+  const lista = d.datos ?? []
+  if (!lista.length) return null
+  const pendientes = lista.filter((p) => p.estado === 'pendiente')
+  const listo = () => { d.recargar(); onCambio() }
+
+  // De a una, en orden; si ARCA sigue sin contestar, se corta (no tiene sentido seguir)
+  async function todas() {
+    setRes(null); let ok = 0, mal = ''
+    for (const [i, p] of pendientes.entries()) {
+      setProgreso(`Haciendo ${i + 1} de ${pendientes.length}…`)
+      try { await facturarTicket(p.ticket_id); ok++ } catch (e) { mal = e instanceof Error ? e.message : String(e); if (/conexión|caído|lento|respondió con error/i.test(mal)) break }
+    }
+    setProgreso(''); setRes({ ok, mal }); listo()
+  }
+
+  return <section className="panel fac-pend" id="fac-pend" style={{ marginBottom: 16 }}>
+    <div className="fila" style={{ marginBottom: 6 }}>
+      <h3 style={{ margin: 0 }}>Facturas pendientes de ARCA</h3><Pill tono="warn">{lista.length}</Pill><span className="grow" />
+      {pendientes.length > 1 && <button className="btn sm pri" id="fp-todas" disabled={!!progreso || ocupado} onClick={todas}>{progreso || `Reintentar las ${pendientes.length}`}</button>}
+    </div>
+    <p className="muted" style={{ margin: '0 0 8px', fontSize: 13 }}>Cobros que tienen que llevar factura y todavía no la tienen. Las mesas quedaron cobradas; se puede seguir cobrando y facturando mientras tanto. Cuando ARCA vuelva, reintentalas.</p>
+    {res && <div className={`aviso ${res.mal ? 'warn' : 'ok'}`} style={{ marginBottom: 8 }}>{res.ok ? `Se hicieron ${res.ok}. ` : ''}{res.mal ? `Faltan: ${res.mal}` : 'Listo, no quedan pendientes.'}</div>}
+    <div className="rows">{lista.map((p) => <div key={p.id} className="row" style={{ flexWrap: 'wrap' }}>
+      <span className="muted mono" style={{ fontSize: 13 }}>{fechaCorta(p.jornada)} {hhmm(p.hora)}</span>
+      <span className="grow"><b>Ticket N° {p.ticket_id}</b>{p.mesa && <small className="muted"> · {p.mesa}</small>}
+        {p.estado === 'rechazada' ? <><br /><small style={{ color: 'var(--crit)' }}>ARCA la rechazó: {p.error}</small></> : <> <Pill tono="warn">sin respuesta de ARCA</Pill></>}</span>
+      <span className="num mono">{plata(Number(p.total))}</span>
+      {p.estado === 'pendiente'
+        ? <button className="btn sm" disabled={ocupado || !!progreso} onClick={() => correr(async () => { await facturarTicket(p.ticket_id); listo() }, `Factura del ticket ${p.ticket_id} hecha`)}>Reintentar</button>
+        : <><button className="btn sm" onClick={() => setRehacer(p)}>Corregir y facturar</button>
+          <button className="btn sm ghost" disabled={ocupado} title="Marcarla como venta sin factura" onClick={() => correr(async () => { await rpc('ticket_sin_factura', { p_ticket: p.ticket_id, p_valor: true }); listo() }, 'Marcada sin factura')}>No facturar</button></>}
+    </div>)}</div>
+    {rehacer && <FacturarTicket ticket={rehacer.ticket_id} total={Number(rehacer.total)} tope={tope} onCerrar={() => setRehacer(null)} onListo={() => { setRehacer(null); listo() }} />}
+  </section>
+}

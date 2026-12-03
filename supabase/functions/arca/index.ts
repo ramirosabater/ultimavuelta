@@ -121,7 +121,7 @@ async function facturar(p: Pedido, usuario: string) {
   const t = await leer<{ id: number; total: number } | null>(db.from('tickets').select('id, total').eq('id', Number(p.ticket_id)).maybeSingle())
   if (!t) throw new ErrorArca('No encontramos ese cobro.')
   if (Number(t.total) <= 0) throw new ErrorArca('Ese cobro es de $0: no lleva factura.')
-  const cred = await credencial(c)
+  // La factura queda anotada como pendiente antes de hablar con ARCA: si está caído, queda en "Facturas pendientes" para reintentar
   const vivas = await leer<Factura[]>(db.from('facturas').select('*').eq('ticket_id', t.id).eq('ambiente', c.ambiente).eq('tipo', 11).neq('estado', 'rechazada').eq('anulada', false))
   let f = vivas[0]
   if (f?.estado === 'autorizada') return f
@@ -134,6 +134,7 @@ async function facturar(p: Pedido, usuario: string) {
     if (error) throw new ErrorArca(/duplicate|unique/i.test(error.message) ? 'La factura de esta mesa ya se está haciendo. Esperá un momento.' : error.message)
     f = data as Factura
   }
+  const cred = await credencial(c)
   const hecha = await autorizar(c, cred, f)
   await db.from('tickets').update({ sin_factura: false }).eq('id', t.id)   // si estaba marcada "sin factura", ya no
   return hecha

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
-import { useEnVivo } from '../lib/datos'
+import { rpc, useEnVivo } from '../lib/datos'
 import { fecha, hoy, jornada, sumarDias } from '../lib/formato'
 import type { Rol } from '../lib/tipos'
 import Ayuda from './Ayuda'
@@ -35,7 +35,7 @@ export default function Layout() {
   const gestion = GESTION.includes(rol)
   const { pathname } = useLocation()
   const [abierto, setAbierto] = useState<string | null>(null)
-  const [n, setN] = useState({ salon: 0, cocina: 0, barra: 0, stock: 0, vencidos: 0, reservas: 0 })
+  const [n, setN] = useState({ salon: 0, cocina: 0, barra: 0, stock: 0, vencidos: 0, reservas: 0, facturas: 0 })
   const nav = useRef<HTMLElement>(null)
 
   // Los números del menú: lo que espera que alguien haga algo
@@ -48,7 +48,7 @@ export default function Layout() {
       cuenta(supabase.from('pedidos').select('id', { count: 'exact', head: true }).is('ticket_id', null).eq('confirmado', true).in('est_cocina', ['pendiente', 'preparando'])),
       cuenta(supabase.from('pedidos').select('id', { count: 'exact', head: true }).is('ticket_id', null).eq('confirmado', true).in('est_barra', ['pendiente', 'preparando'])),
     ])
-    let stock = 0, vencidos = 0, reservas = 0
+    let stock = 0, vencidos = 0, reservas = 0, facturas = 0
     if (gestion) {
       reservas = await cuenta(supabase.from('reservas').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente').gte('fecha', jornada()))
       const [a, b, c] = await Promise.all([
@@ -58,8 +58,10 @@ export default function Layout() {
       ])
       stock = (a.data ?? []).filter((i) => Number(i.cantidad) <= Number(i.minimo)).length + b
       vencidos = c
+      // Facturas que no salieron (ARCA caído) o rechazadas (sin la actualización 20, ninguna)
+      facturas = await rpc<unknown[]>('facturas_pendientes').then((l) => l?.length ?? 0).catch(() => 0)
     }
-    setN({ salon: llamados + qr + listos, cocina, barra, stock, vencidos, reservas })
+    setN({ salon: llamados + qr + listos, cocina, barra, stock, vencidos, reservas, facturas })
   }, [gestion])
   useEffect(() => { contar() }, [contar, pathname])
   // El plato del día planificado para hoy se pone solo en la carta (una vez por jornada)
@@ -86,7 +88,7 @@ export default function Layout() {
     { t: 'Reservas', to: '/reservas', n: n.reservas, roles: ['admin', 'encargado', 'mozo'] },
     { t: 'Cocina', to: '/cocina', n: n.cocina, roles: ['admin', 'encargado', 'cocina'] },
     { t: 'Bebidas', to: '/barra', n: n.barra, roles: ['admin', 'encargado', 'barra'] },
-    { t: 'Caja', to: '/caja', roles: GESTION },
+    { t: 'Caja', to: '/caja', roles: GESTION, n: n.facturas },
     { t: 'Stock', base: ['/stock'], n: n.stock, roles: GESTION, items: [
       { to: '/stock/articulos', b: 'Artículos', s: 'Lo que comprás: stock, costo, vencimientos', n: n.stock },
       { to: '/stock/recetas', b: 'Recetas y costos', s: 'Cuánto cuesta cada plato y cuánto deja' },

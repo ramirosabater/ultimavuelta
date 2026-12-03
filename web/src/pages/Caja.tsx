@@ -1,3 +1,4 @@
+import { FacturasPendientes } from '../components/facturasPendientes'
 import { useState } from 'react'
 import { rpc, tabla, useConsulta, useEnVivo } from '../lib/datos'
 import { invocar, supabase } from '../lib/supabase'
@@ -82,6 +83,7 @@ export default function Caja() {
         : !cerrada ? <><button className="btn" onClick={() => setVentana('gasto')} data-ayuda="gasto-caja">Registrar gasto</button><button className="btn pri" onClick={() => setVentana('cerrar')} data-ayuda="cerrar-caja">Cerrar caja</button></>
         : <Pill tono="ok">Caja cerrada {hhmm(jor!.cerrada_en!)}</Pill>}
     </Cabeza>
+    {factOn && <FacturasPendientes tope={fac?.tope ?? 10000000} onCambio={recargar} />}
     <div className="stats" style={{ marginBottom: 16 }}>
       <Stat label="Vendido" valor={plata(total)} /><Stat label="Mesas cobradas" valor={tickets.length} />
       <Stat label="Efectivo" valor={plata(efectivo)} /><Stat label="Gastos de caja" valor={plata(egresos)} />
