@@ -11,15 +11,23 @@ export const NOMBRE_FORMA: Record<Forma, string> = { cuadrada: 'cuadrada', larga
 const ANCHO = 100, ALTO = 64
 
 /** Dónde arranca cada mesa si nadie la acomodó todavía (sacado de las fotos del local, en orden de número) */
-const ARRANQUE: { x: number; y: number; f: Forma }[] = [
+export type SectorPlano = 'adentro' | 'afuera'
+const ARRANQUE_ADENTRO: { x: number; y: number; f: Forma }[] = [
   { x: 12, y: 41, f: 'cuadrada' }, { x: 24, y: 41, f: 'cuadrada' }, { x: 36, y: 43, f: 'cuadrada' }, { x: 60, y: 42, f: 'cuadrada' },
   { x: 11, y: 10, f: 'larga' }, { x: 27, y: 10, f: 'cuadrada' }, { x: 40, y: 10, f: 'cuadrada' }, { x: 57, y: 9, f: 'larga' }, { x: 74, y: 11, f: 'cuadrada' },
   { x: 12, y: 25, f: 'larga' }, { x: 30, y: 25, f: 'cuadrada' }, { x: 46, y: 23, f: 'cuadrada' }, { x: 64, y: 25, f: 'cuadrada' },
   { x: 90, y: 42, f: 'box' }, { x: 90, y: 54, f: 'box' }, { x: 77, y: 50, f: 'redonda' },
 ]
-export function lugarDe(m: Pick<Mesa, 'plano_x' | 'plano_y' | 'forma'>, i: number) {
+/** Afuera, sacado de las fotos del patio: acapulco, carreteles, el living, los bistró del deck y junto a la pared */
+const ARRANQUE_AFUERA: { x: number; y: number; f: Forma }[] = [
+  { x: 32, y: 36, f: 'cuadrada' }, { x: 54, y: 38, f: 'redonda' }, { x: 60, y: 16, f: 'larga' }, { x: 80, y: 26, f: 'redonda' },
+  { x: 36, y: 14, f: 'redonda' }, { x: 12, y: 50, f: 'redonda' }, { x: 24, y: 51, f: 'redonda' }, { x: 9, y: 38, f: 'redonda' },
+  { x: 70, y: 44, f: 'cuadrada' }, { x: 44, y: 50, f: 'redonda' },
+]
+export function lugarDe(m: Pick<Mesa, 'plano_x' | 'plano_y' | 'forma'>, i: number, sector: SectorPlano = 'adentro') {
   if (m.plano_x != null && m.plano_y != null) return { x: Number(m.plano_x), y: Number(m.plano_y), f: (m.forma ?? 'cuadrada') as Forma }
-  const a = ARRANQUE[i] ?? { x: 8 + ((i - ARRANQUE.length) % 8) * 10, y: 34, f: 'cuadrada' as Forma }
+  const ARR = sector === 'afuera' ? ARRANQUE_AFUERA : ARRANQUE_ADENTRO
+  const a = ARR[i] ?? { x: 8 + ((i - ARR.length) % 8) * 10, y: sector === 'afuera' ? 28 : 34, f: 'cuadrada' as Forma }
   return { x: a.x, y: a.y, f: (m.forma && m.forma !== 'cuadrada' ? m.forma : a.f) as Forma }
 }
 const medida = (f: Forma) => f === 'larga' ? { w: 13, h: 6.5 } : f === 'redonda' ? { w: 8, h: 8 } : f === 'box' ? { w: 6, h: 7 } : { w: 7.5, h: 7.5 }
@@ -27,8 +35,8 @@ const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(
 
 export interface InfoMesa { estado: string; texto?: string; total?: string; llama?: boolean; junta?: string }
 
-export function PlanoSalon({ mesas, sel, onSel, info, acomodar, onMover }: {
-  mesas: Mesa[]; sel: number | null; onSel: (id: number) => void; info: (m: Mesa) => InfoMesa
+export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomodar, onMover }: {
+  sector?: SectorPlano; mesas: Mesa[]; sel: number | null; onSel: (id: number) => void; info: (m: Mesa) => InfoMesa
   acomodar: boolean; onMover: (m: Mesa, x: number, y: number, forma: Forma) => void
 }) {
   const svg = useRef<SVGSVGElement>(null)
@@ -40,39 +48,19 @@ export function PlanoSalon({ mesas, sel, onSel, info, acomodar, onMover }: {
   const ordenadas = [...mesas].sort((a, b) => a.numero - b.numero)
 
   return <div className="plano-wrap">
-    <svg ref={svg} className={`plano${acomodar ? ' acomodando' : ''}`} viewBox={`0 0 ${ANCHO} ${ALTO}`} role="group" aria-label="Plano del salón"
+    <svg ref={svg} className={`plano${acomodar ? ' acomodando' : ''}`} viewBox={`0 0 ${ANCHO} ${ALTO}`} role="group" aria-label={sector === 'afuera' ? 'Plano del patio' : 'Plano del salón'}
       onPointerMove={(e) => { if (!arrastre) return; const p = punto(e); const x = p.x - arrastre.dx, y = p.y - arrastre.dy
         setArrastre({ ...arrastre, x, y, movio: arrastre.movio || Math.hypot(x - arrastre.x, y - arrastre.y) > 0.8 }) }}
       onPointerUp={() => {
         if (!arrastre) return
-        const m = mesas.find((x) => x.id === arrastre.id)!, i = ordenadas.indexOf(m), l = lugarDe(m, i)
+        const m = mesas.find((x) => x.id === arrastre.id)!, i = ordenadas.indexOf(m), l = lugarDe(m, i, sector)
         if (arrastre.movio) onMover(m, Math.round(limitar(arrastre.x, 4, ANCHO - 4) * 10) / 10, Math.round(limitar(arrastre.y, 4, ALTO - 4) * 10) / 10, l.f)
         else onMover(m, l.x, l.y, FORMAS[(FORMAS.indexOf(l.f) + 1) % FORMAS.length])
         setArrastre(null)
       }}>
-      {/* Pisos: el fondo (madera pintada, con los ventanales) y el frente (cerámico, junto a la barra) */}
-      <rect className="pl-piso-fondo" x="0" y="0" width={ANCHO} height="33" />
-      <rect className="pl-piso-frente" x="0" y="33" width={ANCHO} height={ALTO - 33} />
-      <pattern id="pl-ceramico" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" className="pl-junta" /></pattern>
-      <rect x="0" y="33" width="84" height={ALTO - 33} fill="url(#pl-ceramico)" />
-      {/* Ventanales de colores en la pared del fondo */}
-      {Array.from({ length: 14 }, (_, k) => <rect key={k} x={6 + k * 5.4} y="0.6" width="5" height="2.6" className={k % 2 ? 'pl-vidrio' : 'pl-vidrio ambar'} />)}
-      {/* Entrada al patio */}
-      <rect className="pl-puerta" x="82" y="0" width="9" height="1.6" /><text className="pl-rotulo" x="86.5" y="4.4" textAnchor="middle">al patio</text>
-      {/* Pared azul con los boxes */}
-      <rect className="pl-pared-azul" x="96.5" y="30" width="3.5" height={ALTO - 30} />
-      <text className="pl-rotulo" x="94.5" y="33" textAnchor="end">boxes</text>
-      {/* Columna */}
-      <rect className="pl-columna" x="47" y="31" width="3" height="3" />
-      {/* Barra con las banquetas y la caja */}
-      <rect className="pl-barra" x="1" y="56.5" width="44" height="6.5" rx="0.8" />
-      <text className="pl-rotulo claro" x="23" y="61" textAnchor="middle">BARRA</text>
-      <rect className="pl-caja" x="2" y="57.3" width="6" height="4.8" rx="0.5" /><text className="pl-rotulo claro" x="5" y="60.6" textAnchor="middle">caja</text>
-      {[13, 20, 27, 34, 41].map((x, k) => <g key={x} className="pl-banqueta"><rect x={x - 1.8} y="51.2" width="3.6" height="3.6" rx="0.6" /><text x={x} y="53.8" textAnchor="middle">{k + 1}</text></g>)}
-      <rect className="pl-heladera" x="47" y="56.5" width="5" height="6.5" rx="0.5" /><text className="pl-rotulo" x="49.5" y="55.3" textAnchor="middle">heladera</text>
-
+      {sector === 'afuera' ? <DecoPatio /> : <DecoSalon />}
       {ordenadas.map((m, i) => {
-        const l = lugarDe(m, i), d = medida(l.f), arr = arrastre?.id === m.id ? arrastre : null
+        const l = lugarDe(m, i, sector), d = medida(l.f), arr = arrastre?.id === m.id ? arrastre : null
         const x = arr ? arr.x : l.x, y = arr ? arr.y : l.y, inf = info(m)
         return <g key={m.id} className={`pl-mesa ${inf.estado}${sel === m.id ? ' sel' : ''}${arr ? ' arrastrando' : ''}`} transform={`translate(${x} ${y})`}
           role="button" tabIndex={0} aria-label={`Mesa ${m.numero}${inf.texto ? `, ${inf.texto}` : ''}`}
@@ -93,4 +81,63 @@ export function PlanoSalon({ mesas, sel, onSel, info, acomodar, onMover }: {
       })}
     </svg>
   </div>
+}
+
+/** El salón de adentro: pisos, ventanales, barra con banquetas, columna, heladera, pared azul de los boxes */
+function DecoSalon() {
+  return <>
+      {/* Pisos: el fondo (madera pintada, con los ventanales) y el frente (cerámico, junto a la barra) */}
+    <rect className="pl-piso-fondo" x="0" y="0" width={ANCHO} height="33" />
+    <rect className="pl-piso-frente" x="0" y="33" width={ANCHO} height={ALTO - 33} />
+    <pattern id="pl-ceramico" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" className="pl-junta" /></pattern>
+    <rect x="0" y="33" width="84" height={ALTO - 33} fill="url(#pl-ceramico)" />
+    {/* Ventanales de colores en la pared del fondo */}
+    {Array.from({ length: 14 }, (_, k) => <rect key={k} x={6 + k * 5.4} y="0.6" width="5" height="2.6" className={k % 2 ? 'pl-vidrio' : 'pl-vidrio ambar'} />)}
+    {/* Entrada al patio */}
+    <rect className="pl-puerta" x="82" y="0" width="9" height="1.6" /><text className="pl-rotulo" x="86.5" y="4.4" textAnchor="middle">al patio</text>
+    {/* Pared azul con los boxes */}
+    <rect className="pl-pared-azul" x="96.5" y="30" width="3.5" height={ALTO - 30} />
+    <text className="pl-rotulo" x="94.5" y="33" textAnchor="end">boxes</text>
+    {/* Columna */}
+    <rect className="pl-columna" x="47" y="31" width="3" height="3" />
+    {/* Barra con las banquetas y la caja */}
+    <rect className="pl-barra" x="1" y="56.5" width="44" height="6.5" rx="0.8" />
+    <text className="pl-rotulo claro" x="23" y="61" textAnchor="middle">BARRA</text>
+    <rect className="pl-caja" x="2" y="57.3" width="6" height="4.8" rx="0.5" /><text className="pl-rotulo claro" x="5" y="60.6" textAnchor="middle">caja</text>
+    {[13, 20, 27, 34, 41].map((x, k) => <g key={x} className="pl-banqueta"><rect x={x - 1.8} y="51.2" width="3.6" height="3.6" rx="0.6" /><text x={x} y="53.8" textAnchor="middle">{k + 1}</text></g>)}
+    <rect className="pl-heladera" x="47" y="56.5" width="5" height="6.5" rx="0.5" /><text className="pl-rotulo" x="49.5" y="55.3" textAnchor="middle">heladera</text>
+
+  </>
+}
+
+/** El patio: ligustrina al fondo, el domo, el pasto, el deck de madera y la pared del salón con sus vitrales */
+function DecoPatio() {
+  return <>
+    <pattern id="pl-ripio" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".9" r=".35" className="pl-piedra" /><circle cx="2.2" cy="2.1" r=".3" className="pl-piedra" /></pattern>
+    <rect className="pl-ripio-fondo" x="0" y="0" width={ANCHO} height={ALTO} />
+    <rect x="0" y="0" width={ANCHO} height={ALTO} fill="url(#pl-ripio)" />
+    {/* Ligustrina / pinos al fondo */}
+    <rect className="pl-cerco" x="0" y="0" width={ANCHO} height="4" />
+    {Array.from({ length: 17 }, (_, k) => <circle key={k} className="pl-cerco" cx={3 + k * 6} cy="4" r="3" />)}
+    {/* Pasto a la derecha, con los troncos de borde */}
+    <rect className="pl-pasto" x="88" y="4" width="12" height={ALTO - 4} />
+    <rect className="pl-tronco" x="87" y="6" width="1.2" height={ALTO - 12} rx=".6" />
+    <text className="pl-rotulo" x="94" y="34" textAnchor="middle">pasto</text>
+    {/* El domo */}
+    <circle className="pl-domo" cx="14" cy="15" r="8.5" />
+    <path className="pl-domo-lineas" d="M5.5 15h17M14 6.5v17M8 9l12 12M20 9 8 21" />
+    <text className="pl-rotulo claro" x="14" y="16" textAnchor="middle">domo</text>
+    {/* Deck de madera (junto al salón) */}
+    <rect className="pl-deck" x="3" y="44" width="28" height="12" rx=".5" />
+    {Array.from({ length: 5 }, (_, k) => <line key={k} className="pl-deck-tabla" x1="3" x2="31" y1={46.4 + k * 2.4} y2={46.4 + k * 2.4} />)}
+    <text className="pl-rotulo" x="17" y="43" textAnchor="middle">deck</text>
+    {/* Pared del salón con los vitrales y la puerta */}
+    <rect className="pl-pared-salon" x="0" y="59.5" width={ANCHO} height="4.5" />
+    {Array.from({ length: 12 }, (_, k) => <rect key={k} x={2 + k * 4.6 + (k >= 6 ? 14 : 0)} y="60.2" width="4.2" height="2.4" className={k % 2 ? 'pl-vidrio' : 'pl-vidrio ambar'} />)}
+    <rect className="pl-puerta" x="30" y="59.5" width="10" height="4.5" />
+    <text className="pl-rotulo claro" x="35" y="62.6" textAnchor="middle">al salón</text>
+    {/* Guirnalda de luces */}
+    <path className="pl-luces" d="M2 8 Q25 14 50 8 T98 8" />
+    {Array.from({ length: 9 }, (_, k) => <circle key={k} className="pl-foco" cx={6 + k * 11} cy={k % 2 ? 10.3 : 10.8} r=".6" />)}
+  </>
 }

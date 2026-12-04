@@ -417,3 +417,16 @@ tr.clic:hover td { background: var(--sunk); }
 .pl-llama { fill: var(--crit, #d32f2f); stroke: #fff; stroke-width: .3; animation: pl-late 1s ease-in-out infinite; }
 @keyframes pl-late { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pl-llama { animation: none; } }
+/* Plano del patio */
+.pl-ripio-fondo { fill: #c9c4bc; }
+.pl-piedra { fill: #9d968c; }
+.pl-cerco { fill: #3f6b3a; }
+.pl-pasto { fill: #8cc06a; }
+.pl-tronco { fill: #a88a63; }
+.pl-domo { fill: #6e6a63; stroke: #3d3a35; stroke-width: .4; }
+.pl-domo-lineas { fill: none; stroke: #8f8a82; stroke-width: .25; }
+.pl-deck { fill: #d8c3a0; stroke: #a88a63; stroke-width: .3; }
+.pl-deck-tabla { stroke: #b9a07a; stroke-width: .2; }
+.pl-pared-salon { fill: #5a3f2a; }
+.pl-luces { fill: none; stroke: #333; stroke-width: .15; }
+.pl-foco { fill: #ffe9a3; stroke: #8a7a40; stroke-width: .15; }
