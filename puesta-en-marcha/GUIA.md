@@ -93,6 +93,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `21-notas-de-credito.sql` | Notas de crédito por el total o por una parte, con motivo (desde Administración → Facturas o la Caja). Después de pegarla, volvé a publicar la función **arca**. Se puede pegar más de una vez |
 | `22-compras-de-bebidas.sql` | En las compras se pueden elegir las bebidas de la carta que se venden por unidad (latas, botellas): suman directo a lo que se puede vender. Se puede pegar más de una vez |
 | `23-factura-obligatoria.sql` | Lo cobrado con débito, crédito o transferencia/QR va siempre con factura; lo que quedó sin factura aparece en la Caja → Facturas pendientes con el botón Facturar. Se puede pegar más de una vez |
+| `24-plano-del-salon.sql` | Plano del salón en Mesas → Adentro: cada mesa en su lugar del local, con la barra y sus banquetas. Se acomodan arrastrando. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

@@ -36,6 +36,7 @@ export interface Mesa {
   tipo: TipoCuenta; nombre: string | null; telefono: string | null; direccion: string | null; temporal: boolean
   junta_con?: number | null
   flexible?: boolean   // se habilita las noches que se usa (guardada = activa en false)
+  plano_x?: number | null; plano_y?: number | null; forma?: 'cuadrada' | 'larga' | 'redonda' | 'box'   // dónde está en el plano del salón
 }
 /** mesa: una mesa del salón · el resto: cuentas sin mesa (se apagan al cobrarlas) */
 export type TipoCuenta = 'mesa' | 'llevar' | 'delivery' | 'barra' | 'aparte'

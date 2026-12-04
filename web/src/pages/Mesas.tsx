@@ -9,7 +9,12 @@ import { chapaMesa, etiquetaMesa, sectorDe } from '../lib/mesas'
 import { hora } from '../lib/reservas'
 import { Sentar, momentoReserva } from '../components/reservas'
 import { AbrirCuenta, AbrirMesa, CargarPedido, Cobrar, CorregirItem, Items, MoverMesa, PasarItems } from '../components/salon'
-import { Cabeza, Modal, Pill, useAccion } from '../components/ui'
+import { Cabeza, Modal, Pill, useAccion, useToast } from '../components/ui'
+import { PlanoSalon, lugarDe, type Forma, type InfoMesa } from '../components/plano'
+
+const VISTA = 'uv-vista-adentro'
+const leerVista = () => { try { return localStorage.getItem(VISTA) === 'tarjetas' ? 'tarjetas' : 'plano' } catch { return 'plano' } }
+const plataCorta = (n: number) => n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${Math.round(n)}`
 
 const ESTADO = { pendiente: 'Pendiente', preparando: 'En preparación', listo: 'Listo', entregado: 'Entregado' } as const
 const TONO = { pendiente: 'warn', preparando: 'acc', listo: 'ok', entregado: '' } as const
@@ -54,6 +59,10 @@ export default function Mesas() {
   useEffect(() => { if (state?.mesa) setSel(state.mesa) }, [state])
   const [ventana, setVentana] = useState<Ventana>(null)
   const [sentar, setSentar] = useState<Reserva | null>(null)
+  const [lugares, setLugares] = useState<Record<number, { x: number; y: number; f: Forma }>>({})
+  const [vista, setVista] = useState<'plano' | 'tarjetas'>(leerVista)
+  const [acomodar, setAcomodar] = useState(false)
+  const avisar = useToast()
   const { correr, ocupado } = useAccion()
   const accion = useCallback(async (fn: () => Promise<unknown>, ok: string) => { if (await correr(fn, ok)) recargar() }, [correr, recargar])
 
@@ -73,7 +82,9 @@ export default function Mesas() {
   const totalMesa = (id: number) => deMesa(id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? []).reduce((s, i) => s + i.cantidad * i.precio, 0)
   const qr = pedidos.filter((p) => !p.confirmado)
   const listos = pedidos.filter((p) => p.confirmado && (p.est_cocina === 'listo' || p.est_barra === 'listo'))
-  const fijas = mesas.filter((m) => !m.temporal), sueltas = mesas.filter((m) => m.temporal)
+  const cambiarVista = (v: 'plano' | 'tarjetas') => { setVista(v); setAcomodar(false); try { localStorage.setItem(VISTA, v) } catch { /* sin almacenamiento */ } }
+  const conLugar = (m: Mesa): Mesa => lugares[m.id] ? { ...m, plano_x: lugares[m.id].x, plano_y: lugares[m.id].y, forma: lugares[m.id].f } : m
+  const fijas = mesas.filter((m) => !m.temporal).map(conLugar), sueltas = mesas.filter((m) => m.temporal)
   const ocupadas = fijas.filter((m) => m.estado !== 'libre').length
   // Adónde se pueden pasar productos de una mesa: las otras mesas del salón y las cuentas sin mesa abiertas
   const destinos = (m: Mesa) => mesas.filter((x) => x.id !== m.id)
@@ -81,6 +92,24 @@ export default function Mesas() {
   const listo = () => { setVentana(null); recargar() }
 
   const juntasDe = (id: number) => mesas.filter((x) => x.junta_con === id)
+  // Plano: lo que se ve de cada mesa, y guardar dónde está
+  const infoPlano = (m: Mesa): InfoMesa => {
+    if (m.junta_con) return { estado: 'ocupada junta', junta: String(mesaDe(m.junta_con)?.numero ?? '') }
+    const ps = deMesa(m.id), tot = totalMesa(m.id), e = etapa(m, ps)
+    return { estado: m.estado, texto: e?.txt ?? (reservaDe(m) ? 'reservada' : 'libre'), total: m.estado !== 'libre' || ps.length ? plataCorta(tot) : undefined,
+      llama: llamados.some((l) => l.mesa_id === m.id) || m.estado === 'cuenta' }
+  }
+  async function mover(m: Mesa, x: number, y: number, f: Forma) {
+    setLugares((l) => ({ ...l, [m.id]: { x, y, f } }))
+    const { error: e } = await supabase.from('mesas').update({ plano_x: x, plano_y: y, forma: f }).eq('id', m.id)
+    if (e) avisar(e.message)
+  }
+  async function empezarAcomodar(ms: Mesa[]) {
+    setAcomodar(true)
+    // Las que todavía no tienen lugar guardado quedan donde arrancan, así no se mueven solas después
+    const orden = [...ms].sort((a, b) => a.numero - b.numero)
+    for (const m of orden.filter((x) => x.plano_x == null)) { const l = lugarDe(m, orden.indexOf(m)); await mover(m, l.x, l.y, l.f) }
+  }
   const tarjeta = (m: Mesa) => {
     if (m.junta_con) {
       const pr = mesaDe(m.junta_con)
@@ -152,7 +181,15 @@ export default function Mesas() {
           return <section key={s} className={`sector sector-${s}`} aria-label={s === 'adentro' ? 'Mesas de adentro' : 'Mesas de afuera'}>
             <div className="sector-cab"><span className="sector-ico" aria-hidden="true">{s === 'adentro' ? '🏠' : '☀️'}</span><h2>{s === 'adentro' ? 'Adentro' : 'Afuera'}</h2>
               <span className="sector-n">{oc} de {ms.length} ocupadas</span></div>
-            {ms.length > 0 ? <div className="grid-mesas" data-ayuda={s === 'adentro' ? 'mesas' : undefined}>{ms.map((m) => tarjeta(m))}</div>
+            {s === 'adentro' && ms.length > 0 && <div className="plano-barra">
+              <div className="chips"><button className="chip" aria-pressed={vista === 'plano'} onClick={() => cambiarVista('plano')}>🗺️ Plano</button><button className="chip" aria-pressed={vista === 'tarjetas'} onClick={() => cambiarVista('tarjetas')}>▦ Tarjetas</button></div>
+              {gestion && vista === 'plano' && (acomodar ? <button className="btn sm pri" id="pl-listo" onClick={() => setAcomodar(false)}>Listo, quedó así</button>
+                : <button className="btn sm ghost" id="pl-acomodar" onClick={() => empezarAcomodar(ms)}>✋ Acomodar mesas</button>)}
+            </div>}
+            {s === 'adentro' && acomodar && vista === 'plano' && <p className="plano-ayuda">Arrastrá cada mesa a su lugar. Tocala sin arrastrar para cambiar la forma (cuadrada, larga, redonda o box contra la pared). Se guarda solo.</p>}
+            {ms.length > 0 ? (s === 'adentro' && vista === 'plano'
+                ? <PlanoSalon mesas={ms} sel={sel} onSel={(id) => { const m = ms.find((x) => x.id === id); setSel(m?.junta_con ?? (sel === id ? null : id)) }} info={infoPlano} acomodar={acomodar} onMover={mover} />
+                : <div className="grid-mesas" data-ayuda={s === 'adentro' ? 'mesas' : undefined}>{ms.map((m) => tarjeta(m))}</div>)
               : <p className="sector-vacio">Hoy no hay mesas habilitadas acá.</p>}
             {gs.length > 0 && <div className="guardadas"><span className="muted">Guardadas:</span>{gs.map((m) => <button key={m.id} className="chip" disabled={ocupado} title={`Habilitar la mesa ${m.numero} para hoy`} onClick={() => habilitar(m, true)}>＋ Mesa {m.numero}</button>)}
               <small className="muted">Tocá una para habilitarla hoy.</small></div>}
