@@ -453,3 +453,6 @@ tr.clic:hover td { background: var(--sunk); }
 .t-nuevo-chip { display: inline-block; background: #f0b400; color: #2a1c0e; font-size: 11px; font-weight: 800; letter-spacing: .5px; border-radius: 6px; padding: 1px 6px; margin-right: 6px; vertical-align: middle; }
 .ch-aviso { border-color: #f0b400; }
 @media (prefers-reduced-motion: reduce) { .ticket.t-nuevo { animation: none; } }
+/* Comandas: qué es cada producto, debajo del nombre */
+.items .item-detalle { display: block; margin-left: 30px; font-size: 13px; color: var(--muted); line-height: 1.3; }
+.ticket .items .item-detalle { color: var(--fg); opacity: .78; font-size: 14px; }

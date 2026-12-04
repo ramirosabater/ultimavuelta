@@ -25,12 +25,13 @@ export function useCarta() {
 }
 
 /** Lista de ítems con cantidad, nombre, nota y precio */
-type ItemVista = Pick<PedidoItem, 'cantidad' | 'nombre' | 'nota' | 'precio'> & { cortesia?: boolean; id?: number }
-export function Items({ items, precios = true, onItem }: { items: ItemVista[]; precios?: boolean; onItem?: (i: ItemVista) => void }) {
+type ItemVista = Pick<PedidoItem, 'cantidad' | 'nombre' | 'nota' | 'precio'> & { cortesia?: boolean; id?: number; producto_id?: number | null }
+export function Items({ items, precios = true, onItem, detalle }: { items: ItemVista[]; precios?: boolean; onItem?: (i: ItemVista) => void; detalle?: (i: ItemVista) => string | null | undefined }) {
   return <ul className="items">{items.map((i, k) => <li key={i.id ?? k} style={{ flexDirection: 'column', gap: 0 }}>
     <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="q">{i.cantidad}×</span><span>{i.nombre}{i.cortesia && <> <Pill tono="ok">invita la casa</Pill></>}</span>
       {precios && <span className="p">{plata(i.cantidad * i.precio)}</span>}
       {onItem && <button className="btn sm ghost item-mas" aria-label={`Corregir ${i.nombre}`} title="Sacar, invitar o pasar" onClick={() => onItem(i)}>⋯</button>}</span>
+    {detalle?.(i) && <span className="item-detalle">{detalle(i)}</span>}
     {i.nota && <span className="nota">{i.nota}</span>}
   </li>)}</ul>
 }

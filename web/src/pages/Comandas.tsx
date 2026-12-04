@@ -23,17 +23,19 @@ const COLUMNAS: { estado: EstadoComanda; titulo: string; boton: string; sigue: E
 export default function Comandas({ estacion }: { estacion: Estacion }) {
   const campo = estacion === 'cocina' ? 'est_cocina' : 'est_barra'
   const { datos, recargar, error } = useConsulta(async () => {
-    const [pedidos, mesas, par] = await Promise.all([
+    const [pedidos, mesas, par, prods] = await Promise.all([
       tabla<Pedido[]>(supabase.from('pedidos').select('*, pedido_items(*)').is('ticket_id', null).eq('confirmado', true)
         .in(campo, ['pendiente', 'preparando', 'listo']).order('creado')),
       tabla<Mesa[]>(supabase.from('mesas').select('id, numero, tipo, nombre')),
       leerParametros(),
+      // Qué es cada producto (la descripción de la carta), para mostrarlo debajo del nombre
+      tabla<{ id: number; descripcion: string | null }[]>(supabase.from('productos').select('id, descripcion')),
     ])
     // "amarillo, rojo" en minutos; si hay un solo número, es el rojo y el amarillo es dos tercios
     const def = estacion === 'cocina' ? [15, 25] : [5, 10]
     const nums = (par[estacion === 'cocina' ? 'alerta_cocina' : 'alerta_barra'] ?? '').match(/\d+/g)?.map(Number) ?? []
     const lim = nums.length >= 2 ? nums.slice(0, 2) : nums.length === 1 ? [Math.round(nums[0] * 2 / 3), nums[0]] : def
-    return { pedidos, mesas: new Map(mesas.map((m) => [m.id, etiquetaMesa(m)])), lim }
+    return { pedidos, mesas: new Map(mesas.map((m) => [m.id, etiquetaMesa(m)])), lim, desc: new Map(prods.filter((p) => p.descripcion).map((p) => [p.id, p.descripcion!])) }
   }, [estacion])
   useEnVivo(['pedidos', 'pedido_items'], recargar, 8)
 
@@ -108,7 +110,8 @@ export default function Comandas({ estacion }: { estacion: Estacion }) {
           const nivel = c.estado === 'listo' ? '' : mm >= rojo ? 'crit' : mm >= amarillo ? 'warn' : ''
           return <article key={p.id} className={`ticket${nivel ? ` t-${nivel}` : ''}${nuevos.has(p.id) ? ' t-nuevo' : ''}`}>
             <div className="th"><b>{nuevos.has(p.id) && <span className="t-nuevo-chip">NUEVO</span>}{datos.mesas.get(p.mesa_id) ?? 'Mesa'}</b><Pill tono={nivel as '' | 'warn' | 'crit'}>{hhmm(p.creado)} · {duracion(mm)}</Pill></div>
-            <Items items={(p.pedido_items ?? []).filter((i) => i.estacion === estacion)} precios={false} />
+            <Items items={(p.pedido_items ?? []).filter((i) => i.estacion === estacion)} precios={false}
+              detalle={(i) => i.producto_id ? datos.desc.get(i.producto_id) : null} />
             <button className={`btn${c.estado === 'listo' ? '' : ' pri'}`} disabled={ocupado}
               onClick={async () => { if (await correr(() => rpc('avanzar_comanda', { p_pedido: p.id, p_estacion: estacion, p_estado: c.sigue }))) recargar() }}>{c.boton}</button>
           </article>
