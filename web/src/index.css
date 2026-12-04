@@ -437,6 +437,8 @@ tr.clic:hover td { background: var(--sunk); }
 .pl-piedra { fill: #9d968c; }
 .pl-cerco { fill: #3f6b3a; }
 .pl-pasto { fill: #8cc06a; }
+.pl-planta { fill: #4f8a44; }
+.pl-rotulo.grande { font-size: 3.2px; letter-spacing: .6px; }
 .pl-tronco { fill: #a88a63; }
 .pl-domo { fill: #6e6a63; stroke: #3d3a35; stroke-width: .4; }
 .pl-domo-lineas { fill: none; stroke: #8f8a82; stroke-width: .25; }

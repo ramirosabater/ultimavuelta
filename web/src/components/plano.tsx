@@ -20,9 +20,9 @@ const ARRANQUE_ADENTRO: { x: number; y: number; f: Forma }[] = [
 ]
 /** Afuera, sacado de las fotos del patio: acapulco, carreteles, el living, los bistró del deck y junto a la pared */
 const ARRANQUE_AFUERA: { x: number; y: number; f: Forma }[] = [
-  { x: 32, y: 36, f: 'cuadrada' }, { x: 54, y: 38, f: 'redonda' }, { x: 60, y: 16, f: 'larga' }, { x: 80, y: 26, f: 'redonda' },
-  { x: 36, y: 14, f: 'redonda' }, { x: 12, y: 50, f: 'redonda' }, { x: 24, y: 51, f: 'redonda' }, { x: 9, y: 38, f: 'redonda' },
-  { x: 70, y: 44, f: 'cuadrada' }, { x: 44, y: 50, f: 'redonda' },
+  { x: 30, y: 45, f: 'cuadrada' }, { x: 56, y: 46, f: 'redonda' }, { x: 70, y: 55, f: 'larga' }, { x: 81, y: 43, f: 'redonda' },
+  { x: 47, y: 57, f: 'redonda' }, { x: 47, y: 28.5, f: 'redonda' }, { x: 47, y: 17, f: 'redonda' }, { x: 57, y: 5.5, f: 'redonda' },
+  { x: 57, y: 20, f: 'larga' }, { x: 12, y: 45, f: 'redonda' },
 ]
 export function lugarDe(m: Pick<Mesa, 'plano_x' | 'plano_y' | 'forma'>, i: number, sector: SectorPlano = 'adentro') {
   if (m.plano_x != null && m.plano_y != null) return { x: Number(m.plano_x), y: Number(m.plano_y), f: (m.forma ?? 'cuadrada') as Forma }
@@ -168,34 +168,37 @@ function DecoSalon() {
   </>
 }
 
-/** El patio: ligustrina al fondo, el domo, el pasto, el deck de madera y la pared del salón con sus vitrales */
+/** El patio, en L: el pasillo junto a la pared de vitrales del salón (termina en el deck) y el patio grande de ripio,
+ *  con el domo al fondo y el pasto a la derecha. Lo que queda fuera de la L son plantas. */
 function DecoPatio() {
   return <>
     <pattern id="pl-ripio" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".9" r=".35" className="pl-piedra" /><circle cx="2.2" cy="2.1" r=".3" className="pl-piedra" /></pattern>
-    <rect className="pl-ripio-fondo" x="0" y="0" width={ANCHO} height={ALTO} />
-    <rect x="0" y="0" width={ANCHO} height={ALTO} fill="url(#pl-ripio)" />
-    {/* Ligustrina / pinos al fondo */}
-    <rect className="pl-cerco" x="0" y="0" width={ANCHO} height="4" />
-    {Array.from({ length: 17 }, (_, k) => <circle key={k} className="pl-cerco" cx={3 + k * 6} cy="4" r="3" />)}
-    {/* Pasto a la derecha, con los troncos de borde */}
-    <rect className="pl-pasto" x="88" y="4" width="12" height={ALTO - 4} />
-    <rect className="pl-tronco" x="87" y="6" width="1.2" height={ALTO - 12} rx=".6" />
-    <text className="pl-rotulo" x="94" y="34" textAnchor="middle">pasto</text>
-    {/* El domo */}
-    <circle className="pl-domo" cx="14" cy="15" r="8.5" />
-    <path className="pl-domo-lineas" d="M5.5 15h17M14 6.5v17M8 9l12 12M20 9 8 21" />
-    <text className="pl-rotulo claro" x="14" y="16" textAnchor="middle">domo</text>
-    {/* Deck de madera (junto al salón) */}
-    <rect className="pl-deck" x="3" y="44" width="28" height="12" rx=".5" />
-    {Array.from({ length: 5 }, (_, k) => <line key={k} className="pl-deck-tabla" x1="3" x2="31" y1={46.4 + k * 2.4} y2={46.4 + k * 2.4} />)}
-    <text className="pl-rotulo" x="17" y="43" textAnchor="middle">deck</text>
-    {/* Pared del salón con los vitrales y la puerta */}
-    <rect className="pl-pared-salon" x="0" y="59.5" width={ANCHO} height="4.5" />
-    {Array.from({ length: 12 }, (_, k) => <rect key={k} x={2 + k * 4.6 + (k >= 6 ? 14 : 0)} y="60.2" width="4.2" height="2.4" className={k % 2 ? 'pl-vidrio' : 'pl-vidrio ambar'} />)}
-    <rect className="pl-puerta" x="30" y="59.5" width="10" height="4.5" />
-    <text className="pl-rotulo claro" x="35" y="62.6" textAnchor="middle">al salón</text>
-    {/* Guirnalda de luces */}
-    <path className="pl-luces" d="M2 8 Q25 14 50 8 T98 8" />
-    {Array.from({ length: 9 }, (_, k) => <circle key={k} className="pl-foco" cx={6 + k * 11} cy={k % 2 ? 10.3 : 10.8} r=".6" />)}
+    {/* Fuera de la L: pinos y plantas */}
+    <rect className="pl-cerco" x="0" y="0" width={ANCHO} height={ALTO} />
+    {Array.from({ length: 6 }, (_, k) => <circle key={k} className="pl-planta" cx={68 + (k % 3) * 11} cy={7 + Math.floor(k / 3) * 13} r="5.5" />)}
+    {/* La L de ripio */}
+    <path className="pl-ripio-fondo" d="M42 0H66V34H100V64H0V34H42Z" />
+    <path d="M42 0H66V34H100V64H0V34H42Z" fill="url(#pl-ripio)" />
+    {/* El salón, con los vitrales en la pared del pasillo y del patio */}
+    <rect className="pl-pared-salon" x="0" y="0" width="42" height="34" />
+    <text className="pl-rotulo claro grande" x="20" y="18" textAnchor="middle">SALÓN</text>
+    {Array.from({ length: 6 }, (_, k) => <rect key={`v${k}`} x="40.3" y={2 + k * 5} width="1.7" height="4.4" className={k % 2 ? 'pl-vidrio' : 'pl-vidrio ambar'} />)}
+    {Array.from({ length: 5 }, (_, k) => <rect key={`h${k}`} x={2 + k * 5} y="32.3" width="4.4" height="1.7" className={k % 2 ? 'pl-vidrio' : 'pl-vidrio ambar'} />)}
+    <rect className="pl-puerta" x="29" y="32" width="9" height="2" /><text className="pl-rotulo claro" x="33.5" y="30.6" textAnchor="middle">puerta</text>
+    {/* Deck al final del pasillo */}
+    <rect className="pl-deck" x="43" y="0.8" width="22" height="9" rx=".5" />
+    {Array.from({ length: 3 }, (_, k) => <line key={k} className="pl-deck-tabla" x1="43" x2="65" y1={3.2 + k * 2.4} y2={3.2 + k * 2.4} />)}
+    <text className="pl-rotulo" x="62" y="12" textAnchor="end">deck</text>
+    {/* Pasto con los troncos de borde */}
+    <rect className="pl-pasto" x="88" y="35" width="12" height="29" />
+    <rect className="pl-tronco" x="87" y="36" width="1.2" height="27" rx=".6" />
+    <text className="pl-rotulo" x="94" y="50" textAnchor="middle">pasto</text>
+    {/* El domo, al fondo del patio */}
+    <circle className="pl-domo" cx="22" cy="57" r="6.5" />
+    <path className="pl-domo-lineas" d="M15.5 57h13M22 50.5v13M17.4 52.4l9.2 9.2M26.6 52.4l-9.2 9.2" />
+    <text className="pl-rotulo claro" x="22" y="58" textAnchor="middle">domo</text>
+    {/* Guirnaldas de luces */}
+    <path className="pl-luces" d="M44 2 Q54 18 64 30 M2 37 Q40 44 86 37" />
+    {[[48, 9], [55, 20], [61, 27], [14, 39.6], [36, 41.3], [58, 41], [78, 38.6]].map(([x, y], k) => <circle key={k} className="pl-foco" cx={x} cy={y} r=".6" />)}
   </>
 }
