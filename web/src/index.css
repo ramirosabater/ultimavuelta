@@ -405,24 +405,30 @@ tr.clic:hover td { background: var(--sunk); }
 .pl-mesa { cursor: pointer; outline: none; }
 .plano.acomodando .pl-mesa { cursor: grab; }
 .pl-mesa.arrastrando { cursor: grabbing; opacity: .85; }
-.pl-tabla { fill: #fffaf0; stroke: var(--fg, #222); stroke-width: .45; }
-.pl-banco { fill: #8a5a32; }
-.pl-num { font: 800 3.4px var(--f-display, sans-serif); fill: var(--fg, #222); pointer-events: none; }
+.pl-tabla { fill: url(#pl-madera); stroke: #7a5230; stroke-width: .35; }
+.pl-veta { fill: none; stroke: #b98a55; stroke-width: .15; opacity: .45; }
+.pl-sombra { fill: rgb(0 0 0 / .22); }
+.pl-aro { fill: none; stroke: transparent; stroke-width: .9; }
+.pl-silla { fill: #8a5d36; stroke: #4a2f1a; stroke-width: .2; }
+.pl-silla.ocupada { fill: #f08a3c; stroke: #8a3d0c; }
+.pl-banco { fill: #7a5230; stroke: #4a2f1a; stroke-width: .2; }
+.pl-num { font: 800 3.4px var(--f-display, sans-serif); fill: #3b2a1c; pointer-events: none; }
 .pl-num.chico { font-size: 2.6px; }
-.pl-dato { font: 600 1.55px ui-monospace, Menlo, monospace; fill: var(--fg, #222); pointer-events: none; }
+.pl-dato { font: 700 1.55px ui-monospace, Menlo, monospace; fill: #3b2a1c; pointer-events: none; }
 .pl-dato.abajo { font-size: 1.35px; }
-.pl-libre { font: 600 1.6px var(--f-display, sans-serif); fill: #7a7f85; pointer-events: none; }
+.pl-libre { font: 600 1.6px var(--f-display, sans-serif); fill: #7a5230; pointer-events: none; }
 .pl-paso { font: 800 2px var(--f-display, sans-serif); fill: var(--fg, #222); pointer-events: none; }
 .pl-paso.ok { fill: #1d7a3a; } .pl-paso.warn { fill: #a15c00; } .pl-paso.acc { fill: #b03a12; } .pl-paso.crit { fill: #c0392b; }
 .pl-elegida { fill: none; stroke: var(--gold, #f0b400); stroke-width: .5; stroke-dasharray: 1 .6; pointer-events: none; }
 .plano-elegi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: 14px; }
 .plano-elegi:is(p) { color: var(--muted); font-size: 13px; }
 .pl-total { font: 700 1.9px ui-monospace, Menlo, monospace; fill: var(--fg, #222); pointer-events: none; }
-.pl-mesa.ocupada .pl-tabla { fill: #ffd9b0; stroke: var(--ember, #e85d1a); stroke-width: .7; }
-.pl-mesa.cuenta .pl-tabla { fill: #fff3a8; stroke: var(--accent, #c0392b); stroke-width: .8; }
-.pl-mesa.junta .pl-tabla { fill: #f1e2cf; stroke-dasharray: 1 .6; }
-.pl-mesa.sel .pl-tabla { stroke: var(--gold, #f0b400); stroke-width: 1.1; }
-.pl-mesa:focus-visible .pl-tabla { stroke: var(--gold, #f0b400); stroke-width: 1.1; }
+.pl-mesa.ocupada .pl-aro { stroke: var(--ember, #e85d1a); }
+.pl-mesa.cuenta .pl-aro { stroke: #d6262b; stroke-width: 1.1; }
+.pl-mesa.cuenta .pl-silla.ocupada { fill: #e85a5e; stroke: #8a1418; }
+.pl-mesa.junta .pl-aro { stroke: #a88a63; stroke-dasharray: 1 .6; }
+.pl-mesa.sel .pl-aro { stroke: var(--gold, #f0b400); stroke-width: 1.3; }
+.pl-mesa:focus-visible .pl-aro { stroke: var(--gold, #f0b400); stroke-width: 1.3; }
 .pl-llama { fill: var(--crit, #d32f2f); stroke: #fff; stroke-width: .3; animation: pl-late 1s ease-in-out infinite; }
 @keyframes pl-late { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pl-llama { animation: none; } }

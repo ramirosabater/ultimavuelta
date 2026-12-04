@@ -13,7 +13,7 @@ const ANCHO = 100, ALTO = 64
 /** Dónde arranca cada mesa si nadie la acomodó todavía (sacado de las fotos del local, en orden de número) */
 export type SectorPlano = 'adentro' | 'afuera'
 const ARRANQUE_ADENTRO: { x: number; y: number; f: Forma }[] = [
-  { x: 12, y: 41, f: 'cuadrada' }, { x: 24, y: 41, f: 'cuadrada' }, { x: 36, y: 43, f: 'cuadrada' }, { x: 60, y: 42, f: 'cuadrada' },
+  { x: 16, y: 41, f: 'cuadrada' }, { x: 28, y: 41, f: 'cuadrada' }, { x: 40, y: 43, f: 'cuadrada' }, { x: 60, y: 42, f: 'cuadrada' },
   { x: 11, y: 10, f: 'larga' }, { x: 27, y: 10, f: 'cuadrada' }, { x: 40, y: 10, f: 'cuadrada' }, { x: 57, y: 9, f: 'larga' }, { x: 74, y: 11, f: 'cuadrada' },
   { x: 12, y: 25, f: 'larga' }, { x: 30, y: 25, f: 'cuadrada' }, { x: 46, y: 23, f: 'cuadrada' }, { x: 64, y: 25, f: 'cuadrada' },
   { x: 90, y: 42, f: 'box' }, { x: 90, y: 54, f: 'box' }, { x: 77, y: 50, f: 'redonda' },
@@ -32,6 +32,14 @@ export function lugarDe(m: Pick<Mesa, 'plano_x' | 'plano_y' | 'forma'>, i: numbe
 }
 const medida = (f: Forma) => f === 'larga' ? { w: 14, h: 8 } : f === 'redonda' ? { w: 9.5, h: 9.5 } : f === 'box' ? { w: 7.5, h: 8.5 } : { w: 9, h: 9 }
 const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+/** Dónde van las sillas de cada forma de mesa */
+function sillas(f: Forma, w: number, h: number) {
+  const g = 0.9, cw = 3.2, ch = 1.7
+  if (f === 'larga') return [-w / 3, 0, w / 3].flatMap((x) => [{ x, y: -h / 2 - g, w: cw, h: ch }, { x, y: h / 2 + g, w: cw, h: ch }])
+  if (f === 'box') return [{ x: -w / 2 - g, y: -h / 4, w: ch, h: cw }, { x: -w / 2 - g, y: h / 4, w: ch, h: cw }]
+  if (f === 'redonda') { const r = w / 2 + g; return [0, 90, 180, 270].map((a) => ({ x: r * Math.cos((a + 45) * Math.PI / 180), y: r * Math.sin((a + 45) * Math.PI / 180), w: 2.4, h: 2.4 })) }
+  return [{ x: 0, y: -h / 2 - g, w: cw, h: ch }, { x: 0, y: h / 2 + g, w: cw, h: ch }, { x: -w / 2 - g, y: 0, w: ch, h: cw }, { x: w / 2 + g, y: 0, w: ch, h: cw }]
+}
 /** Si el texto no entra en el ancho de la mesa, se achica para que entre */
 const ajustar = (t: string, ancho1: number, max: number) => t.length * ancho1 > max ? { textLength: max, lengthAdjust: 'spacingAndGlyphs' as const } : {}
 
@@ -71,6 +79,9 @@ export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomod
         setElegida(m.id)
         setArrastre(null)
       }}>
+      <defs>
+        <linearGradient id="pl-madera" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f0d3a4" /><stop offset="1" stopColor="#d4a46b" /></linearGradient>
+      </defs>
       {sector === 'afuera' ? <DecoPatio /> : <DecoSalon />}
       {ordenadas.map((m, i) => {
         const l = lugarDe(m, i, sector), d = medida(l.f), arr = arrastre?.id === m.id ? arrastre : null
@@ -85,8 +96,19 @@ export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomod
           }}
           onClick={() => { if (!acomodar) onSel(m.id) }}>
           {inf.detalle && <title>{inf.detalle}</title>}
-          {l.f === 'redonda' ? <circle className="pl-tabla" r={d.w / 2} /> : <rect className="pl-tabla" x={-d.w / 2} y={-d.h / 2} width={d.w} height={d.h} rx={l.f === 'box' ? 0.4 : 0.9} />}
-          {l.f === 'box' && <rect className="pl-banco" x={d.w / 2 + 0.4} y={-d.h / 2} width="1.4" height={d.h} rx="0.3" />}
+          {/* Sillas alrededor (las ocupadas, con color) */}
+          {sillas(l.f, d.w, d.h).map((c, k) => <rect key={k} className={`pl-silla${inf.gente && k < inf.gente ? ' ocupada' : ''}`} x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} rx=".5" />)}
+          {l.f === 'box' && <rect className="pl-banco" x={d.w / 2 + 0.5} y={-d.h / 2 - 0.3} width="1.8" height={d.h + 0.6} rx="0.4" />}
+          {/* Sombra, aro del estado y tapa de madera */}
+          {l.f === 'redonda' ? <>
+              <circle className="pl-sombra" cx=".45" cy=".6" r={d.w / 2} />
+              <circle className="pl-aro" r={d.w / 2 + 0.7} />
+              <circle className="pl-tabla" r={d.w / 2} /><circle className="pl-veta" r={d.w / 2 - 1.2} /></>
+            : <>
+              <rect className="pl-sombra" x={-d.w / 2 + 0.45} y={-d.h / 2 + 0.6} width={d.w} height={d.h} rx="1" />
+              <rect className="pl-aro" x={-d.w / 2 - 0.7} y={-d.h / 2 - 0.7} width={d.w + 1.4} height={d.h + 1.4} rx="1.6" />
+              <rect className="pl-tabla" x={-d.w / 2} y={-d.h / 2} width={d.w} height={d.h} rx="1" />
+              {[-0.25, 0.25].map((t) => <line key={t} className="pl-veta" x1={-d.w / 2 + 0.6} x2={d.w / 2 - 0.6} y1={t * d.h} y2={t * d.h} />)}</>}
           {elegida === m.id && acomodar && <rect className="pl-elegida" x={-d.w / 2 - 1} y={-d.h / 2 - 1} width={d.w + 2} height={d.h + 2} rx="1.2" />}
           {(() => {
             const ocupada = !!(inf.paso || inf.total), top = -d.h / 2
