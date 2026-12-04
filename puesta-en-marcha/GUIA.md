@@ -91,6 +91,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `19-cuenta-corriente.sql` | Clientes con cuenta corriente (Administración → Clientes): alta, límite, saldo y movimientos. Al cobrar, el medio "Cuenta corriente" pide el cliente; los pagos entran en la caja o la cuenta del medio. Se puede pegar más de una vez |
 | `20-facturas-pendientes.sql` | Al cobrar viene elegido "Sin factura". Las facturas que no se pudieron hacer porque ARCA no respondía quedan en la Caja ("Facturas pendientes de ARCA") para reintentarlas. Después de pegarla, volvé a publicar la función **arca** (funciones/arca.ts). Se puede pegar más de una vez |
 | `21-notas-de-credito.sql` | Notas de crédito por el total o por una parte, con motivo (desde Administración → Facturas o la Caja). Después de pegarla, volvé a publicar la función **arca**. Se puede pegar más de una vez |
+| `22-compras-de-bebidas.sql` | En las compras se pueden elegir las bebidas de la carta que se venden por unidad (latas, botellas): suman directo a lo que se puede vender. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

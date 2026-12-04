@@ -176,12 +176,12 @@ function ConfigCompras({ par, onCerrar, onListo }: { par: Record<string, string>
 
 // ------------------------------------------------------------------ compras cargadas (últimos 30 días), con anular
 interface CompraH { id: number; fecha: string; numero: string | null; total: number; proveedores: { nombre: string } | null; perfiles: { nombre: string } | null
-  movimientos_stock: { cantidad: number; costo_unit: number; insumos: { nombre: string; unidad: string } | null }[] }
+  movimientos_stock: { cantidad: number; costo_unit: number; insumos: { nombre: string; unidad: string } | null; productos?: { nombre: string } | null }[] }
 
 function Historial({ version, onCambio }: { version: number; onCambio: () => void }) {
   const h = useConsulta(() => tabla<CompraH[]>(supabase.from('compras')
-    .select('id, fecha, numero, total, proveedores(nombre), perfiles(nombre), movimientos_stock(cantidad, costo_unit, insumos(nombre, unidad))')
-    .gte('fecha', sumarDias(jornada(), -30)).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(100)), [version])
+    .select('id, fecha, numero, total, proveedores(nombre), perfiles(nombre), movimientos_stock(cantidad, costo_unit, insumos(nombre, unidad), productos(nombre))')
+    .gte('fecha', sumarDias(jornada(), -30)).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(100)).then((l) => l.map((c) => ({ ...c, movimientos_stock: c.movimientos_stock.map((m) => ({ ...m, insumos: m.insumos ?? (m.productos ? { nombre: m.productos.nombre, unidad: 'u.' } : null) })) }))), [version])
   const [abierta, setAbierta] = useState<number | null>(null)
   const [anular, setAnular] = useState<CompraH | null>(null)
   const { correr, ocupado } = useAccion()

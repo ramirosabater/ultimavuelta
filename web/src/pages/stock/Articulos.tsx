@@ -4,8 +4,8 @@ import { supabase } from '../../lib/supabase'
 import { jornada, num, plata, sumarDias } from '../../lib/formato'
 import type { Insumo, Producto } from '../../lib/tipos'
 import { SubNavStock } from './nav'
-import { ArticuloForm, CompraModal, ContarModal, estadoStock, MermaModal, useBaseStock, venceInfo } from '../../components/stock'
-import { Cabeza, Modal, Pill, Stat, useAccion } from '../../components/ui'
+import { ArticuloForm, CompraBebidaModal, CompraModal, ContarModal, estadoStock, MermaModal, useBaseStock, venceInfo } from '../../components/stock'
+import { Cabeza, Pill, Stat, useAccion } from '../../components/ui'
 
 type Ventana = null | { t: 'editar'; i: Insumo | null } | { t: 'compra' | 'merma' | 'contar'; i: Insumo } | { t: 'ingreso'; p: Producto }
 
@@ -70,7 +70,7 @@ export default function Articulos() {
 
     <section className="panel">
       <h3>Bebidas por unidad</h3>
-      <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>Botellas, latas y porrones que se venden enteros. Se activa por producto en Carta y QR.</p>
+      <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>Botellas, latas y porrones que se venden enteros. Lo que llega se carga con «Compra» acá o en Stock → Compras (eligiendo la bebida en «Bebidas de la carta»): suma directo a lo que se puede vender.</p>
       {extra.datos.prods.length ? <div className="tbl-wrap"><table><thead><tr><th>Producto</th><th>Estado</th><th className="r">Stock</th><th className="r">Mínimo</th><th className="r">Ajustar</th></tr></thead><tbody>
         {extra.datos.prods.map((p) => <tr key={p.id}><td><b>{p.nombre}</b></td><td>{estadoStock(Number(p.stock), Number(p.stock_min))}</td>
           <td className="r mono"><b>{num(p.stock)}</b></td><td className="r mono muted">{num(p.stock_min)}</td>
@@ -78,7 +78,7 @@ export default function Articulos() {
             <span className="stepper">
               <button disabled={ocupado} aria-label={`Restar uno de ${p.nombre}`} onClick={async () => { if (await correr(() => rpc('mover_stock_producto', { p_producto: p.id, p_cantidad: -1, p_tipo: 'conteo' }))) extra.recargar() }}>−</button>
               <button disabled={ocupado} aria-label={`Sumar uno de ${p.nombre}`} onClick={async () => { if (await correr(() => rpc('mover_stock_producto', { p_producto: p.id, p_cantidad: 1, p_tipo: 'conteo' }))) extra.recargar() }}>+</button>
-            </span>{' '}<button className="btn sm" onClick={() => setVentana({ t: 'ingreso', p })}>Ingreso</button></td></tr>)}
+            </span>{' '}<button className="btn sm" onClick={() => setVentana({ t: 'ingreso', p })}>Compra</button></td></tr>)}
       </tbody></table></div> : <div className="kempty">Ningún producto controla stock por unidad.</div>}
     </section>
 
@@ -86,15 +86,6 @@ export default function Articulos() {
     {ventana?.t === 'compra' && <CompraModal insumo={ventana.i} proveedores={proveedores} cuentas={cuentas} onCerrar={() => setVentana(null)} onListo={listo} />}
     {ventana?.t === 'merma' && <MermaModal insumos={insumos} inicial={ventana.i.id} onCerrar={() => setVentana(null)} onListo={listo} />}
     {ventana?.t === 'contar' && <ContarModal insumo={ventana.i} onCerrar={() => setVentana(null)} onListo={listo} />}
-    {ventana?.t === 'ingreso' && <IngresoProducto p={ventana.p} onCerrar={() => setVentana(null)} onListo={listo} />}
+    {ventana?.t === 'ingreso' && <CompraBebidaModal prod={ventana.p} cuentas={cuentas} onCerrar={() => setVentana(null)} onListo={listo} />}
   </>
-}
-
-function IngresoProducto({ p, onCerrar, onListo }: { p: Producto; onCerrar: () => void; onListo: () => void }) {
-  const [q, setQ] = useState('')
-  const { correr, ocupado } = useAccion()
-  return <Modal titulo={`Ingreso · ${p.nombre}`} onCerrar={onCerrar} pie={<><span className="grow" /><button className="btn pri" disabled={ocupado || !(Number(q) > 0)}
-    onClick={async () => { if (await correr(() => rpc('mover_stock_producto', { p_producto: p.id, p_cantidad: Number(q), p_tipo: 'ingreso' }), 'Stock actualizado')) onListo() }}>Sumar al stock</button></>}>
-    <label className="campo">Unidades que entran<input id="g-cant" type="number" min={1} step={1} inputMode="numeric" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></label>
-  </Modal>
 }

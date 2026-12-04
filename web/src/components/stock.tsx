@@ -6,6 +6,23 @@ import { SelUnidad } from '../lib/unidades'
 import { MOTIVOS_MERMA, type Cuenta, type Insumo, type Proveedor, type Referencia } from '../lib/tipos'
 import { Modal, Pill, useAccion } from './ui'
 
+/** Bebidas de la carta que se pueden cargar en una compra (se venden por unidad: latas, botellas, porrones) */
+export interface BebidaUnidad { id: number; nombre: string; stock: number; controla_stock: boolean }
+const CATS_BEBIDA_UNIDAD = ['Sin alcohol', 'Otras bebidas con alcohol']
+export function useBebidasUnidad() {
+  return useConsulta(async () => {
+    const l = await tabla<(BebidaUnidad & { categorias: { nombre: string } | null })[]>(supabase.from('productos').select('id, nombre, stock, controla_stock, categorias(nombre)').eq('activo', true).order('nombre'))
+    return l.filter((p) => p.controla_stock || CATS_BEBIDA_UNIDAD.includes(p.categorias?.nombre ?? ''))
+  })
+}
+/** En los selects de compra, las bebidas van con valor "p<id>" (los artículos, con su id) */
+export const esBebida = (v: string) => v.startsWith('p')
+export const itemCompra = (v: string, cantidad: number, total: number) => esBebida(v) ? { producto_id: Number(v.slice(1)), cantidad, total } : { insumo_id: Number(v), cantidad, total }
+export function OpcionesBebidas({ bebidas }: { bebidas: BebidaUnidad[] }) {
+  if (!bebidas.length) return null
+  return <optgroup label="Bebidas de la carta (suman a lo que se vende)">{bebidas.map((b) => <option key={b.id} value={`p${b.id}`}>{b.nombre} (u.) · hay {num(b.controla_stock ? b.stock : 0)}</option>)}</optgroup>
+}
+
 /** Artículos, proveedores y cuentas: lo que usan casi todas las pantallas de stock */
 export function useBaseStock() {
   return useConsulta(async () => {
@@ -152,6 +169,7 @@ export function CompraManualModal({ insumos, proveedores, cuentas, onCerrar, onL
   const [filas, setFilas] = useState<LineaManual[]>([lineaVacia()])
   const [err, setErr] = useState('')
   const { correr, ocupado } = useAccion()
+  const bebidas = useBebidasUnidad().datos ?? []
   const activos = insumos.filter((i) => i.activo)
   const cambiar = (k: number, c: Partial<LineaManual>) => setFilas((fs) => fs.map((f, i) => i === k ? { ...f, ...c } : f))
   const llenas = filas.filter((f) => f.insumo_id || f.cantidad || f.total)
@@ -165,12 +183,14 @@ export function CompraManualModal({ insumos, proveedores, cuentas, onCerrar, onL
       if (!f.insumo_id) { setErr('Elegí el artículo de cada línea.'); return }
       if (f.insumo_id === 'nuevo' && !f.nombre.trim()) { setErr('Poné el nombre del artículo nuevo.'); return }
       if (!(Number(f.cantidad) > 0)) { setErr('Cada línea necesita la cantidad que entró.'); return }
+      if (esBebida(f.insumo_id) && !Number.isInteger(Number(f.cantidad))) { setErr('Las bebidas se cargan en unidades enteras (latas, botellas).'); return }
     }
     if (prov === 'nuevo' && !provNuevo.trim()) { setErr('Poné el nombre del proveedor nuevo.'); return }
     const ok = await correr(async () => {
       // Los artículos nuevos se crean primero (con lo mínimo: nombre y unidad; el resto se completa en Artículos)
       const items = []
       for (const f of llenas) {
+        if (esBebida(f.insumo_id)) { items.push(itemCompra(f.insumo_id, Number(f.cantidad), Number(f.total) || 0)); continue }
         let id = Number(f.insumo_id)
         if (f.insumo_id === 'nuevo') {
           const nombre = f.nombre.trim()
@@ -208,15 +228,16 @@ export function CompraManualModal({ insumos, proveedores, cuentas, onCerrar, onL
       <label className="campo">Factura o remito (opcional)<input id="m-num" value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Ej.: 0003-00012345" /></label>
       <label className="campo">Pago<SelectPago id="m-pago" valor={pago} onCambio={setPago} cuentas={cuentas} /></label>
     </div>
-    <p className="muted" style={{ margin: 0, fontSize: 13 }}>Cargá lo que entró de verdad, como venga. Suma al stock, actualiza el costo de cada artículo y queda el gasto. No depende de la lista de compras ni de las recetas.</p>
+    <p className="muted" style={{ margin: 0, fontSize: 13 }}>Cargá lo que entró de verdad, como venga. Suma al stock, actualiza el costo de cada artículo y queda el gasto. Las latas y botellas que se venden enteras (gaseosas, aguas, Speed…) se eligen abajo de todo, en «Bebidas de la carta»: suman directo a lo que se puede vender.</p>
     <div className="rows">{filas.map((f, k) => {
-      const i = insumos.find((x) => String(x.id) === f.insumo_id), unidad = f.insumo_id === 'nuevo' ? f.unidad : i?.unidad
+      const i = insumos.find((x) => String(x.id) === f.insumo_id), unidad = f.insumo_id === 'nuevo' ? f.unidad : esBebida(f.insumo_id) ? 'u.' : i?.unidad
       const c = Number(f.cantidad), t = Number(f.total), cu = c > 0 && t > 0 ? t / c : null, d = cu && i?.costo ? cu / i.costo - 1 : null
       return <div key={k} className="row" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6 }}>
         <div className="fila" style={{ width: '100%', flexWrap: 'nowrap' }}>
           <select id={`m-i-${k}`} className="grow" aria-label="Artículo" value={f.insumo_id} onChange={(e) => cambiar(k, { insumo_id: e.target.value })}>
             <option value="">Elegí el artículo…</option>
-            {activos.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}
+            <optgroup label="Artículos">{activos.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</optgroup>
+            <OpcionesBebidas bebidas={bebidas} />
             <option value="nuevo">＋ Artículo nuevo…</option></select>
           {filas.length > 1 && <button className="btn sm ghost danger" aria-label="Sacar esta línea" title="Sacar esta línea" onClick={() => setFilas(filas.filter((_, j) => j !== k))}>✕</button>}
         </div>
@@ -313,12 +334,14 @@ function RevisarFactura({ l, insumos, proveedores, cuentas, onCerrar, onListo }:
   const cambiar = (k: number, c: Partial<LineaFactura>) => setFilas((fs) => fs.map((f, i) => i === k ? { ...f, ...c } : f))
   const total = filas.filter((f) => f.usar).reduce((s, f) => s + (Number(f.total) || 0), 0)
   const activos = insumos.filter((i) => i.activo)
+  const bebidas = useBebidasUnidad().datos ?? []
   async function cargar() {
     const usar = filas.filter((f) => f.usar)
     if (!usar.length) { setErr('Marcá al menos una línea para cargar.'); return }
     if (usar.some((f) => !f.insumo_id || !(Number(f.cantidad) > 0))) { setErr('Cada línea marcada necesita artículo y cantidad.'); return }
+    if (usar.some((f) => esBebida(f.insumo_id) && !Number.isInteger(Number(f.cantidad)))) { setErr('Las bebidas se cargan en unidades enteras (latas, botellas).'); return }
     const ok = await correr(() => rpc('registrar_compra', {
-      p_items: usar.map((f) => ({ insumo_id: Number(f.insumo_id), cantidad: Number(f.cantidad), total: Number(f.total) || 0 })),
+      p_items: usar.map((f) => itemCompra(f.insumo_id, Number(f.cantidad), Number(f.total) || 0)),
       p_proveedor: prov && prov !== 'nuevo' ? Number(prov) : null, p_proveedor_nuevo: prov === 'nuevo' ? l.proveedor : null,
       p_numero: numero || null, p_fecha: fechaF || null, p_pago: pago,
     }), `Factura cargada: ${usar.length} artículos`)
@@ -347,9 +370,10 @@ function RevisarFactura({ l, insumos, proveedores, cuentas, onCerrar, onListo }:
         <div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 13 }}><span className="muted">En la factura:</span> {f.texto} {f.dudoso && <Pill tono="warn">Revisar</Pill>}</div>
           <select id={`fac-i-${k}`} value={f.insumo_id} onChange={(e) => cambiar(k, { insumo_id: e.target.value, usar: !!e.target.value || f.usar })}>
-            <option value="">No es un artículo del local</option>{activos.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</select>
+            <option value="">No es un artículo del local</option><optgroup label="Artículos">{activos.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.unidad})</option>)}</optgroup>
+            <OpcionesBebidas bebidas={bebidas} /></select>
           <div className="two">
-            <label className="campo">Cantidad{i ? ` (${i.unidad})` : ''}<input id={`fac-c-${k}`} type="number" step="any" min={0} inputMode="decimal" value={f.cantidad} onChange={(e) => cambiar(k, { cantidad: e.target.value })} /></label>
+            <label className="campo">Cantidad{i ? ` (${i.unidad})` : esBebida(f.insumo_id) ? ' (unidades)' : ''}<input id={`fac-c-${k}`} type="number" step="any" min={0} inputMode="decimal" value={f.cantidad} onChange={(e) => cambiar(k, { cantidad: e.target.value })} /></label>
             <label className="campo">Total línea ($)<input id={`fac-t-${k}`} type="number" step="any" min={0} inputMode="decimal" value={f.total} onChange={(e) => cambiar(k, { total: e.target.value })} /></label>
           </div>
           {nu != null && i && <div style={{ fontSize: 13 }}><span className="mono">{plata(nu)} por {i.unidad}</span> {d != null && (d > 0.1 ? <Pill tono="crit">Subió {pct(d)}</Pill> : d > 0.02 ? <Pill tono="warn">Subió {pct(d)}</Pill> : d < -0.02 ? <Pill tono="ok">Bajó {pct(-d)}</Pill> : <Pill>Igual que antes</Pill>)}</div>}
@@ -368,3 +392,21 @@ export const costoPorcion = (receta: { insumo_id: number; cantidad: number; coci
 export const porGrupo = (refs: Referencia[]) => [...new Set(refs.map((r) => r.grupo))].map((g) => [g, refs.filter((r) => r.grupo === g)] as const)
 /** "queda el 70 %" / "rinde ×2,6" */
 export const textoRinde = (r: number) => Number(r) === 1 ? 'no cambia al cocinar' : Number(r) < 1 ? `al cocinar queda el ${pct(Number(r))}` : `al cocinar rinde ×${num(r)}`
+
+/** Compra de una bebida que se vende por unidad (desde Stock → Artículos → Bebidas por unidad) */
+export function CompraBebidaModal({ prod, cuentas, onCerrar, onListo }: { prod: { id: number; nombre: string; stock: number }; cuentas: Cuenta[]; onCerrar: () => void; onListo: () => void }) {
+  const [c, setC] = useState(''), [t, setT] = useState('')
+  const [pago, setPago] = useState(pagoPorDefecto(undefined, cuentas))
+  const { correr, ocupado } = useAccion()
+  const n = Number(c), ok = n > 0 && Number.isInteger(n)
+  return <Modal titulo={`Compra · ${prod.nombre}`} onCerrar={onCerrar} pie={<><span className="grow" /><button className="btn pri" id="cb-ok" disabled={ocupado || !ok} onClick={async () => {
+    if (await correr(() => rpc('registrar_compra', { p_items: [{ producto_id: prod.id, cantidad: n, total: Number(t) || 0 }], p_pago: pago }), `Sumadas ${n} a ${prod.nombre}`)) onListo()
+  }}>Sumar al stock</button></>}>
+    <div className="two">
+      <label className="campo">Unidades que llegaron<input id="cb-cant" type="number" min={1} step={1} inputMode="numeric" value={c} onChange={(e) => setC(e.target.value)} autoFocus /></label>
+      <label className="campo">Total pagado ($)<input id="cb-total" type="number" min={0} step="any" inputMode="decimal" value={t} onChange={(e) => setT(e.target.value)} placeholder="Opcional" /></label>
+    </div>
+    <label className="campo">Pago<SelectPago id="cb-pago" valor={pago} onCambio={setPago} cuentas={cuentas} /></label>
+    <p className="muted" style={{ margin: 0, fontSize: 13 }}>Hay {num(prod.stock)}; quedan {ok ? num(Number(prod.stock) + n) : '…'} para vender. Si ponés el total, queda el gasto.</p>
+  </Modal>
+}
