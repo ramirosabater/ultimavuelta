@@ -8,7 +8,7 @@ import '../carta-qr.css'
 
 interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null }
 interface CartaQR {
-  local: string; bajada: string; mesa: number
+  local: string; bajada: string; mesa: number | null; solo_ver?: boolean
   categorias: { nombre: string; productos: Prod[] }[]
   pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number }[] }[]
   llamado: boolean; cuenta?: boolean
@@ -66,8 +66,9 @@ const LucesM = memo(Luces)
 const ESTADO = { esperando: 'Esperando al mozo', recibido: 'Recibido', preparando: 'Preparándose', listo: '¡Listo! Ya te lo llevan', entregado: 'Entregado' }
 
 /** La carta que ve el cliente al escanear el QR de la mesa. No necesita usuario. */
-export default function Publico() {
-  const { token = '' } = useParams()
+export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
+  const params = useParams()
+  const token = soloVer ? 'ver' : params.token ?? ''
   const [c, setC] = useState<CartaQR | null>(null)
   const [error, setError] = useState('')
   const [carrito, setCarrito] = useState<Record<number, { n: number; nota: string }>>({})
@@ -79,12 +80,12 @@ export default function Publico() {
   const cargar = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('carta_publica', { p_token: token })
     if (e) { setError('No pudimos cargar la carta. Probá de nuevo en un rato.'); return }
-    if (!data) { setError('Esta mesa no está habilitada ahora. Pedile la carta al mozo.'); return }
+    if (!data) { setError(soloVer ? 'La carta no está disponible ahora.' : 'Esta mesa no está habilitada ahora. Pedile la carta al mozo.'); return }
     const txt = JSON.stringify(data)   // cada 15 s: si no cambió nada, no se redibuja
     if (txt !== ultimo.current) { ultimo.current = txt; setC(data as CartaQR) }
     setError('')
-  }, [token])
-  useEffect(() => { cargar(); const iv = window.setInterval(cargar, 15000); return () => window.clearInterval(iv) }, [cargar])
+  }, [token, soloVer])
+  useEffect(() => { cargar(); const iv = window.setInterval(cargar, soloVer ? 120000 : 15000); return () => window.clearInterval(iv) }, [cargar])
   useEffect(() => { document.body.classList.add('body-madera'); return () => document.body.classList.remove('body-madera') }, [])
   useEffect(() => { if (!msj) return; const t = window.setTimeout(() => setMsj(''), 3500); return () => window.clearTimeout(t) }, [msj])
 
@@ -108,7 +109,7 @@ export default function Publico() {
     setMsj(e ? mensajeError(e) : motivo === 'cuenta' ? 'Avisamos que querés la cuenta. Ya te la llevan.' : 'Avisamos al mozo. Ya viene.'); cargar()
   }
 
-  const cabeza = (mesa?: number, bajada?: string) => <>
+  const cabeza = (mesa?: number | null, bajada?: string) => <>
     <span className="mv-bandera izq" aria-hidden="true" /><span className="mv-bandera der" aria-hidden="true" />
     <LucesM />
     <div className="pub-cab">
@@ -122,7 +123,8 @@ export default function Publico() {
   if (!c) return <div className="madera"><div className="pub">{cabeza()}<p className="cargando" style={{ textAlign: 'center', marginTop: 40 }}>Cargando la carta…</p></div></div>
   const activos = c.pedidos.filter((p) => p.estado !== 'entregado')
 
-  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado) return null
+  const ver = soloVer || !!c.solo_ver
+  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado || ver) return null
     return n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
       : <button className={`pub-add${chico ? ' chico' : ''}`} aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button> }
 
@@ -150,12 +152,12 @@ export default function Publico() {
     </section>)}
     <p className="mv-lema">Que la noche nos encuentre dando vueltas…</p>
     <footer className="pub-fin"><div className="label">En pista</div><Grilla /></footer>
-    <div style={{ height: 110 }} />
+    {ver ? <p className="pub-solo-ver">Para pedir desde la mesa, escaneá el QR que está en tu mesa o llamá al mozo.</p> : <><div style={{ height: 110 }} />
     <div className="pub-pie">
       <button className="btn" onClick={() => llamar()} disabled={c.llamado}>{c.llamado ? 'El mozo ya viene' : 'Llamar al mozo'}</button>
       {cuantos > 0 ? <button className="btn pri grow" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button>
         : c.pedidos.some((p) => p.confirmado) && <button className="btn grow" onClick={() => llamar('cuenta')} disabled={c.cuenta}>{c.cuenta ? 'Ya te traen la cuenta' : 'Pedir la cuenta'}</button>}
-    </div>
+    </div></>}
     {msj && <div className="toast" role="status">{msj}</div>}
     {verCarrito && <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setVerCarrito(false) }}><div className="modal" role="dialog" aria-label="Tu pedido">
       <div className="m-h"><h2>Tu pedido</h2><button className="btn sm ghost" onClick={() => setVerCarrito(false)}>Seguir mirando</button></div>

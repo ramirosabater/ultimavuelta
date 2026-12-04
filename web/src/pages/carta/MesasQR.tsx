@@ -36,7 +36,8 @@ export default function MesasQR() {
     <div className="no-imprimir">
       <Cabeza etiqueta="Carta y QR" titulo="Mesas y QR">
         <button className="btn" onClick={() => window.print()} data-ayuda="imprimir-qr">Imprimir {elegidas.length ? `${elegidas.length} QR` : 'todos los QR'}</button>
-        <Link className="btn" to="/carta/qr">＋ Otros QR (WiFi, reservas…)</Link>
+        <Link className="btn" to="/carta/qr?tipo=carta">📖 QR de la carta (sin mesa)</Link>
+        <Link className="btn" to="/carta/qr">＋ Otros QR</Link>
         <button className="btn pri" onClick={() => setVentana('nueva')}>Nueva mesa</button></Cabeza>
       <SubNavCarta />
       <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '72ch' }}>Cada mesa tiene su QR: el cliente lo escanea, ve la carta, pide y llama al mozo. Los pedidos del QR esperan que el mozo los confirme. Si un QR se filtra (alguien le sacó foto), generá uno nuevo y el viejo deja de andar. Marcá en cada una si está adentro o afuera (en Mesas se ven en bloques separados) y si es <b>fija</b> (está siempre) o <b>flexible</b> (se habilita las noches que se usa; guardada no aparece en Mesas y su QR no anda, pero lo conserva).</p>

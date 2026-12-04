@@ -482,3 +482,4 @@ tr.clic:hover td { background: var(--sunk); }
   .qrx-logo { width: 14mm; height: 14mm; }
   .qrx-hojas.t1 .qrx-logo { width: 30mm; height: 30mm; }
 }
+.pub-solo-ver { text-align: center; font-size: 14px; color: #f3e6cf; opacity: .85; margin: 8px 16px 40px; }

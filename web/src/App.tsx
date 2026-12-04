@@ -106,6 +106,7 @@ export default function App() {
   return <BrowserRouter><ToastProvider><Routes>
     {/* La carta del QR y las reservas son públicas: no pasan por el ingreso */}
     <Route path="/m/:token" element={<Suspense fallback={null}><Publico /></Suspense>} />
+    <Route path="/ver-carta" element={<Suspense fallback={null}><Publico soloVer /></Suspense>} />
     <Route path="/factura/:codigo" element={<Suspense fallback={null}><FacturaPublica /></Suspense>} />
     <Route path="/reservar" element={<Suspense fallback={null}><Reservar /></Suspense>} />
     <Route path="/reserva/:codigo" element={<Suspense fallback={null}><Reservar /></Suspense>} />
