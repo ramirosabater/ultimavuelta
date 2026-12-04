@@ -38,6 +38,7 @@ const Facturacion = lazy(() => import('./pages/admin/Facturacion'))
 const FacturaPublica = lazy(() => import('./pages/Factura'))
 const Carta = lazy(() => import('./pages/carta/Carta'))
 const MesasQR = lazy(() => import('./pages/carta/MesasQR'))
+const QRs = lazy(() => import('./pages/carta/QRs'))
 const PlatosSemana = lazy(() => import('./pages/carta/PlatosSemana'))
 
 const G: Rol[] = ['admin', 'encargado']
@@ -95,6 +96,7 @@ function Privado() {
       <Route path="carta" element={<Solo roles={G}><Carta /></Solo>} />
       <Route path="carta/platos" element={<Solo roles={G}><PlatosSemana /></Solo>} />
       <Route path="carta/mesas" element={<Solo roles={G}><MesasQR /></Solo>} />
+      <Route path="carta/qr" element={<Solo roles={G}><QRs /></Solo>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes></Suspense>

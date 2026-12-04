@@ -119,6 +119,7 @@ export default function Layout() {
       { to: '/carta', b: 'Carta', s: 'Productos, precios y categorías' },
       { to: '/carta/platos', b: 'Platos del día', s: 'La semana: qué plato va cada día, porciones y compras' },
       { to: '/carta/mesas', b: 'Mesas y QR', s: 'Las mesas del salón y sus QR para imprimir' },
+      { to: '/carta/qr', b: 'Otros QR', s: 'WiFi, reservas, Instagram, WhatsApp o un link, para imprimir' },
     ] },
   ]
   const visibles = grupos.filter((g) => g.roles.includes(rol)).map((g) => g.items ? { ...g, items: g.items.filter((o) => !o.roles || o.roles.includes(rol)) } : g)
