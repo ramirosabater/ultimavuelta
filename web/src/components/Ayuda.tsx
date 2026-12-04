@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { EVENTO_CHICHITO, type AvisoChichito } from '../lib/chichito'
 import { useAuth } from '../auth/AuthProvider'
 import { invocar, supabase } from '../lib/supabase'
 import { areaDe, CIRCUITOS, type Circuito } from '../lib/guias'
@@ -35,6 +36,7 @@ export default function Ayuda() {
   const [festeja, setFesteja] = useState(false)
   const [angulo, setAngulo] = useState<number | null>(null)
   const [voz, setVoz] = useState(leerLS(VOZ) === '1')
+  const [aviso, setAviso] = useState<AvisoChichito | null>(null)
   const [anillo, setAnillo] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
   const boton = useRef<HTMLButtonElement>(null)
   const mostradas = useRef(new Set<string>())
@@ -63,6 +65,22 @@ export default function Ayuda() {
   }, [voz])
   useEffect(() => () => callarVoz(), [])
 
+  // ------------------------------------------------ avisos que piden otras pantallas (ej.: pedido nuevo en la cocina)
+  useEffect(() => {
+    let t = 0
+    const recibir = (e: Event) => {
+      const a = (e as CustomEvent<AvisoChichito>).detail
+      setAviso(a); setSug(null)
+      const dice = a.dice ?? a.texto
+      setHabla(true); window.setTimeout(() => setHabla(false), Math.min(4000, 600 + dice.length * 25))
+      if (voz || a.forzarVoz) void decir(dice, a.grabada, true)
+      window.clearTimeout(t)
+      if (a.segundos !== 0) t = window.setTimeout(() => setAviso(null), (a.segundos ?? 20) * 1000)
+    }
+    window.addEventListener(EVENTO_CHICHITO, recibir)
+    return () => { window.removeEventListener(EVENTO_CHICHITO, recibir); window.clearTimeout(t) }
+  }, [voz])
+
   // ------------------------------------------------ bienvenida y avisos urgentes
   useEffect(() => {
     const k = `uv-hola-${perfil!.id}`
@@ -70,7 +88,7 @@ export default function Ayuda() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
-    if (abierto || tour || sug) return
+    if (abierto || tour || sug || aviso) return
     const nueva = visibles.find((x) => x.prioridad === 0 && !mostradas.current.has(x.clave))
     if (nueva) { mostradas.current.add(nueva.clave); setSug(nueva); hablar(nueva.texto) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,6 +163,12 @@ export default function Ayuda() {
       <div className="ch-acc"><button className="btn sm ghost" onClick={() => setTour(null)}>Salir</button><span style={{ flex: 1 }} />
         {tour.paso > 0 && <button className="btn sm" onClick={() => paso(-1)}>Atrás</button>}
         <button className="btn sm pri" onClick={() => paso(1)}>{tour.paso < n - 1 ? 'Siguiente' : '¡Listo!'}</button></div>
+    </div>
+  } else if (aviso) {
+    globo = <div className="ch-globo ch-aviso" role="alert" aria-label={aviso.titulo}>
+      <div className="ch-meta"><span>{aviso.titulo}</span><button className="ch-x" onClick={() => setAviso(null)} aria-label="Cerrar">✕</button></div>
+      <p style={{ whiteSpace: 'pre-line' }}>{aviso.texto}</p>
+      <div className="ch-acc"><span style={{ flex: 1 }} /><button className="btn sm pri" onClick={() => setAviso(null)}>¡Entendido!</button></div>
     </div>
   } else if (sug) {
     const posponible = sug.posponer !== 'nada'

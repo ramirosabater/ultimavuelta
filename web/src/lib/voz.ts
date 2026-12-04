@@ -41,11 +41,11 @@ function navegador(texto: string) {
 }
 
 /** Dice el texto. `grabada`: otra forma del texto para buscar entre las grabadas (por ejemplo, el saludo sin el nombre). */
-export async function decir(texto: string, grabada?: string) {
+export async function decir(texto: string, grabada?: string, sinGenerica = false) {
   callarVoz()
   const idx = await cargarIndice()
   if (!idx) { navegador(texto); return }
-  const archivo = idx[claveVoz(grabada ?? texto)] ?? idx[claveVoz(texto)] ?? idx[claveVoz(FRASE_GENERICA)]
+  const archivo = idx[claveVoz(grabada ?? texto)] ?? idx[claveVoz(texto)] ?? (sinGenerica ? undefined : idx[claveVoz(FRASE_GENERICA)])
   if (!archivo) { navegador(texto); return }
   const a = new Audio(`/voz/${archivo}`)
   sonando = a

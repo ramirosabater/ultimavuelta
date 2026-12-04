@@ -1,34 +1,46 @@
 [
- {
-  "id": "17434a61",
-  "texto": "2. Cocina. La comanda llega sola acá. La cocina toca Empezar y después Listo, y el mozo ve que tiene que retirar."
- },
- {
-  "id": "cb0a3586",
-  "texto": "3. Bebidas. Los tragos, cervezas y vinos van a esta otra pantalla, separados de la comida."
- },
- {
-  "id": "e4d64cf2",
-  "texto": "Cargá el pedido. Tocá los productos, agregá aclaraciones si hace falta y mandá. Cocina y bebidas lo reciben al instante."
- },
- {
-  "id": "926eeacc",
-  "texto": "Pedido sin mesa. Tocá este botón, elegí para llevar, delivery o barra, poné el nombre del cliente y cargá el pedido. Va a cocina y bebidas como cualquier mesa."
- },
- {
-  "id": "485dbf10",
-  "texto": "Arriba de las mesas. Las cuentas sin mesa aparecen arriba, con el nombre. Se cobran igual y al cobrarlas desaparecen."
- },
- {
-  "id": "37a00fbc",
-  "texto": "Abrí la mesa. Tocá la mesa. En cada producto ya enviado hay tres puntitos: para sacarlo, invitarlo o pasarlo a otra mesa. Queda anotado con el motivo."
- },
- {
-  "id": "7a3abfd9",
-  "texto": "Separar la cuenta. Si alguien paga lo suyo, tocá Separar o pasar productos, elegí lo que consumió y mandalo a una cuenta aparte. Después cobrás cada una por separado."
- },
- {
-  "id": "774a5a25",
-  "texto": "Dos medios y propina. Al cobrar podés sumar la propina y, si pagan con dos medios, tocar Paga con más de un medio. La caja cuenta cada parte donde va."
- }
+  {
+    "id": "17434a61",
+    "texto": "2. Cocina. La comanda llega sola acá. La cocina toca Empezar y después Listo, y el mozo ve que tiene que retirar."
+  },
+  {
+    "id": "cb0a3586",
+    "texto": "3. Bebidas. Los tragos, cervezas y vinos van a esta otra pantalla, separados de la comida."
+  },
+  {
+    "id": "e4d64cf2",
+    "texto": "Cargá el pedido. Tocá los productos, agregá aclaraciones si hace falta y mandá. Cocina y bebidas lo reciben al instante."
+  },
+  {
+    "id": "926eeacc",
+    "texto": "Pedido sin mesa. Tocá este botón, elegí para llevar, delivery o barra, poné el nombre del cliente y cargá el pedido. Va a cocina y bebidas como cualquier mesa."
+  },
+  {
+    "id": "485dbf10",
+    "texto": "Arriba de las mesas. Las cuentas sin mesa aparecen arriba, con el nombre. Se cobran igual y al cobrarlas desaparecen."
+  },
+  {
+    "id": "37a00fbc",
+    "texto": "Abrí la mesa. Tocá la mesa. En cada producto ya enviado hay tres puntitos: para sacarlo, invitarlo o pasarlo a otra mesa. Queda anotado con el motivo."
+  },
+  {
+    "id": "7a3abfd9",
+    "texto": "Separar la cuenta. Si alguien paga lo suyo, tocá Separar o pasar productos, elegí lo que consumió y mandalo a una cuenta aparte. Después cobrás cada una por separado."
+  },
+  {
+    "id": "774a5a25",
+    "texto": "Dos medios y propina. Al cobrar podés sumar la propina y, si pagan con dos medios, tocar Paga con más de un medio. La caja cuenta cada parte donde va."
+  },
+  {
+    "id": "c9966705",
+    "texto": "¡Pedido nuevo para la cocina!"
+  },
+  {
+    "id": "fe9cf0f7",
+    "texto": "¡Pedido nuevo para bebidas!"
+  },
+  {
+    "id": "1ee67b8f",
+    "texto": "Listo, cuando entre un pedido te aviso."
+  }
 ]

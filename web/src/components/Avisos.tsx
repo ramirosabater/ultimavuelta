@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase, mensajeError } from '../lib/supabase'
+import { audio, timbre } from '../lib/sonido'
 import { useEnVivo } from '../lib/datos'
 import { etiquetaMesa } from '../lib/mesas'
 import { hhmm, jornada } from '../lib/formato'
@@ -18,24 +19,9 @@ const ETIQUETA: Record<Tipo, string> = { cuenta: 'Pide la cuenta', mozo: 'Llama 
 const ORDEN: Tipo[] = ['cuenta', 'mozo', 'qr', 'listo', 'reserva']
 
 // ------------------------------------------------------------------ sonido
-let ctx: AudioContext | null = null
-function audio() {
-  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AC) return null
-  ctx ??= new AC()
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
-  return ctx
-}
 /** Unas notas cortas, tipo timbre. La cuenta suena distinto (tres notas) para reconocerla sin mirar. */
 function sonar(tipo: Tipo) {
-  const a = audio(); if (!a || a.state !== 'running') return
-  const notas = tipo === 'cuenta' ? [784, 988, 1319] : tipo === 'reserva' ? [660, 880] : [880, 1175]
-  notas.forEach((f, i) => {
-    const t = a.currentTime + i * 0.16, o = a.createOscillator(), g = a.createGain()
-    o.type = 'sine'; o.frequency.value = f
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45)
-    o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.5)
-  })
+  timbre(tipo === 'cuenta' ? [784, 988, 1319] : tipo === 'reserva' ? [660, 880] : [880, 1175])
 }
 
 const LS = 'uv-avisos-activos'

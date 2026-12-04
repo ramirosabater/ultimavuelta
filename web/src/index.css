@@ -445,3 +445,11 @@ tr.clic:hover td { background: var(--sunk); }
 .pl-pared-salon { fill: #5a3f2a; }
 .pl-luces { fill: none; stroke: #333; stroke-width: .15; }
 .pl-foco { fill: #ffe9a3; stroke: #8a7a40; stroke-width: .15; }
+
+/* Comandas: pedido nuevo resaltado y botón para activar el sonido */
+.kds-sonido { display: block; width: 100%; text-align: left; cursor: pointer; font-size: 15px; margin-bottom: 12px; }
+.ticket.t-nuevo { box-shadow: 0 0 0 4px #f0b400, 0 6px 18px rgb(240 180 0 / .45); animation: t-nuevo 1.2s ease-in-out 6; }
+@keyframes t-nuevo { 50% { box-shadow: 0 0 0 7px #ffd34d, 0 6px 22px rgb(240 180 0 / .6); } }
+.t-nuevo-chip { display: inline-block; background: #f0b400; color: #2a1c0e; font-size: 11px; font-weight: 800; letter-spacing: .5px; border-radius: 6px; padding: 1px 6px; margin-right: 6px; vertical-align: middle; }
+.ch-aviso { border-color: #f0b400; }
+@media (prefers-reduced-motion: reduce) { .ticket.t-nuevo { animation: none; } }
