@@ -136,11 +136,12 @@ function DecoSalon() {
     <rect className="pl-columna" x="47" y="31" width="3" height="3" />
     {/* Barra con las banquetas y la caja */}
     <rect className="pl-barra" x="9" y="56.5" width="44" height="6.5" rx="0.8" />
-    <text className="pl-rotulo claro" x="31" y="61" textAnchor="middle">BARRA</text>
-    <rect className="pl-caja" x="10" y="57.3" width="6" height="4.8" rx="0.5" /><text className="pl-rotulo claro" x="13" y="60.6" textAnchor="middle">caja</text>
+    <text className="pl-rotulo claro" x="27" y="61" textAnchor="middle">BARRA</text>
+    {/* La caja, en la punta derecha de la barra */}
+    <rect className="pl-caja" x="46" y="57.3" width="6.2" height="4.8" rx="0.5" /><text className="pl-rotulo claro" x="49.1" y="60.6" textAnchor="middle">caja</text>
     {[21, 28, 35, 42, 49].map((x, k) => <g key={x} className="pl-banqueta"><rect x={x - 1.8} y="51.2" width="3.6" height="3.6" rx="0.6" /><text x={x} y="53.8" textAnchor="middle">{k + 1}</text></g>)}
-    {/* Heladera: a la izquierda, del lado de afuera de la barra */}
-    <rect className="pl-heladera" x="1.5" y="52" width="5.5" height="10" rx="0.5" /><text className="pl-rotulo" x="1.5" y="50.8" textAnchor="start">heladera</text>
+    {/* Heladera: contra la pared de la izquierda, más arriba que la barra */}
+    <rect className="pl-heladera" x="1.5" y="40" width="6.5" height="8" rx="0.5" /><text className="pl-rotulo" x="1.5" y="50.2" textAnchor="start">heladera</text>
 
   </>
 }
