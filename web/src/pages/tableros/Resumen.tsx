@@ -5,6 +5,13 @@ import { DIAS, DIAS_LARGO, dow, jornada, mesTxt, pct, plata, sumarDias } from '.
 import { SubNavTableros } from './filtros'
 import { Cabeza, Pill, type Tono } from '../../components/ui'
 import { Area, Bloque, Kpi, Podio, Variacion, color, corto } from '../../components/tablero'
+import { ReporteMail } from '../../components/reporteMail'
+import { useAuth } from '../../auth/AuthProvider'
+
+interface CC {
+  deben: number; a_favor: number; con_deuda: number; clientes: number; excedidos: number; cargado_semana: number; cobrado_semana: number
+  lista: { id: number; nombre: string; saldo: number; limite: number | null; ultimo_pago: string | null; dias: number | null }[]
+}
 
 interface Resumen {
   jornada: string
@@ -26,14 +33,17 @@ const diaEs = (l: string) => l.replace(/^([A-Za-z]{3})/, (d) => (EN.includes(d) 
 
 export default function TableroResumen() {
   const [todas, setTodas] = useState(false)
+  const [mail, setMail] = useState(false)
+  const esAdmin = useAuth().perfil?.rol === 'admin'
   const j = jornada(), mes = j.slice(0, 7)
   const { datos, error } = useConsulta(async () => {
-    const [r, m] = await Promise.all([rpc<Resumen>('tablero_resumen'), rpc<MesasRinde>('tablero_mesas', { p_desde: `${mes}-01`, p_hasta: j }).catch(() => null)])
-    return { r, m }
+    const [r, m, cc] = await Promise.all([rpc<Resumen>('tablero_resumen'), rpc<MesasRinde>('tablero_mesas', { p_desde: `${mes}-01`, p_hasta: j }).catch(() => null),
+      rpc<CC>('tablero_cc').catch(() => null)])   // sin la actualización 26, sin cuentas corrientes
+    return { r, m, cc }
   })
   if (error) return <div className="aviso bad">{error}</div>
   if (!datos) return <><SubNavTableros /><p className="cargando">Armando el resumen…</p></>
-  const { r, m } = datos
+  const { r, m, cc } = datos
   const disp = r.plata.cuentas.reduce((s, c) => s + Number(c.saldo), 0)
   const ventas = Number(r.mes.ventas), gastos = Number(r.mes.gastos), resultado = ventas - gastos, costoPct = ventas ? Number(r.mes.costo) / ventas : null
   const chispa = r.ultimas.map((x) => Number(x.v))
@@ -41,7 +51,7 @@ export default function TableroResumen() {
   const topMesas = (m?.mesas ?? []).slice().sort((a, b) => Number(b.vendido) - Number(a.vendido)).slice(0, 5)
 
   return <>
-    <Cabeza etiqueta="En vivo" titulo="Tableros" />
+    <Cabeza etiqueta="En vivo" titulo="Tableros">{esAdmin && <button className="btn" id="rs-mail" onClick={() => setMail(true)}>📧 Reporte por mail</button>}</Cabeza>
     <SubNavTableros />
 
     <div className="tb">
@@ -95,11 +105,28 @@ export default function TableroResumen() {
       </Bloque>
     </div>
 
+    {cc && <Bloque titulo="Cuentas corrientes" ayuda="cuentas-corrientes" der={<Link to="/admin/clientes">Ver clientes →</Link>}>
+      <div className="vivo-pie" style={{ color: 'var(--fg)', marginTop: 0 }} id="rs-cc">
+        <div style={{ background: Number(cc.deben) ? 'var(--crit-soft)' : 'var(--sunk)', borderColor: 'var(--line)' }}><small>Te deben</small><b style={{ color: Number(cc.deben) ? 'var(--crit)' : undefined }}>{plata(Number(cc.deben))}</b></div>
+        <div style={{ background: 'var(--sunk)', borderColor: 'var(--line)' }}><small>Clientes con deuda</small><b>{cc.con_deuda} de {cc.clientes}</b></div>
+        <div style={{ background: 'var(--sunk)', borderColor: 'var(--line)' }}><small>Cargado 7 días</small><b>{corto(Number(cc.cargado_semana))}</b></div>
+        <div style={{ background: 'var(--ok-soft)', borderColor: 'var(--line)' }}><small>Cobrado 7 días</small><b>{corto(Number(cc.cobrado_semana))}</b></div>
+      </div>
+      {cc.excedidos > 0 && <div className="aviso warn" style={{ marginTop: 8 }}>{cc.excedidos === 1 ? 'Un cliente pasó' : `${cc.excedidos} clientes pasaron`} su límite de cuenta.</div>}
+      {cc.lista.length ? <div className="tbl-wrap" style={{ marginTop: 10 }}><table><thead><tr><th>Cliente</th><th className="r">Debe</th><th>Último pago</th></tr></thead><tbody>
+        {cc.lista.map((c) => { const pasado = c.limite != null && Number(c.limite) > 0 && Number(c.saldo) > Number(c.limite)
+          return <tr key={c.id}><td><b>{c.nombre}</b>{pasado && <> <Pill tono="crit">pasó el límite</Pill></>}</td><td className="r mono">{plata(Number(c.saldo))}</td>
+            <td>{c.ultimo_pago ? <span style={{ color: (c.dias ?? 0) > 30 ? 'var(--crit)' : undefined }}>hace {c.dias} {c.dias === 1 ? 'día' : 'días'}</span> : <span style={{ color: 'var(--crit)' }}>nunca pagó</span>}</td></tr> })}
+      </tbody></table></div> : <div className="kempty" style={{ marginTop: 8 }}>Nadie debe nada.</div>}
+      {Number(cc.a_favor) > 0 && <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>Hay {plata(Number(cc.a_favor))} a favor de clientes (pagaron de más).</p>}
+    </Bloque>}
+
     <Bloque titulo={<>Para atender {r.alertas.length > 0 && <Pill>{r.alertas.length}</Pill>}</>} ayuda="atender">
       {r.alertas.length ? <div className="rows">{r.alertas.slice(0, todas ? 99 : 8).map((a, k) => <div key={k} className="row">
         <Pill tono={a.nivel}>{a.etiqueta}</Pill><span className="grow">{a.texto}</span><Link className="btn sm ghost" to={a.ir}>Ir</Link></div>)}
         {r.alertas.length > 8 && <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setTodas(!todas)}>{todas ? 'Ver menos' : `Ver ${r.alertas.length - 8} más`}</button>}</div>
         : <div className="kempty">Todo en orden.</div>}
     </Bloque>
+    {mail && <ReporteMail onCerrar={() => setMail(false)} />}
   </>
 }
