@@ -408,6 +408,15 @@ tr.clic:hover td { background: var(--sunk); }
 .pl-tabla { fill: #fffaf0; stroke: var(--fg, #222); stroke-width: .45; }
 .pl-banco { fill: #8a5a32; }
 .pl-num { font: 800 3.4px var(--f-display, sans-serif); fill: var(--fg, #222); pointer-events: none; }
+.pl-num.chico { font-size: 2.6px; }
+.pl-dato { font: 600 1.55px ui-monospace, Menlo, monospace; fill: var(--fg, #222); pointer-events: none; }
+.pl-dato.abajo { font-size: 1.35px; }
+.pl-libre { font: 600 1.6px var(--f-display, sans-serif); fill: #7a7f85; pointer-events: none; }
+.pl-paso { font: 800 2px var(--f-display, sans-serif); fill: var(--fg, #222); pointer-events: none; }
+.pl-paso.ok { fill: #1d7a3a; } .pl-paso.warn { fill: #a15c00; } .pl-paso.acc { fill: #b03a12; } .pl-paso.crit { fill: #c0392b; }
+.pl-elegida { fill: none; stroke: var(--gold, #f0b400); stroke-width: .5; stroke-dasharray: 1 .6; pointer-events: none; }
+.plano-elegi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: 14px; }
+.plano-elegi:is(p) { color: var(--muted); font-size: 13px; }
 .pl-total { font: 700 1.9px ui-monospace, Menlo, monospace; fill: var(--fg, #222); pointer-events: none; }
 .pl-mesa.ocupada .pl-tabla { fill: #ffd9b0; stroke: var(--ember, #e85d1a); stroke-width: .7; }
 .pl-mesa.cuenta .pl-tabla { fill: #fff3a8; stroke: var(--accent, #c0392b); stroke-width: .8; }

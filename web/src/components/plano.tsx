@@ -30,16 +30,29 @@ export function lugarDe(m: Pick<Mesa, 'plano_x' | 'plano_y' | 'forma'>, i: numbe
   const a = ARR[i] ?? { x: 8 + ((i - ARR.length) % 8) * 10, y: sector === 'afuera' ? 28 : 34, f: 'cuadrada' as Forma }
   return { x: a.x, y: a.y, f: (m.forma && m.forma !== 'cuadrada' ? m.forma : a.f) as Forma }
 }
-const medida = (f: Forma) => f === 'larga' ? { w: 13, h: 6.5 } : f === 'redonda' ? { w: 8, h: 8 } : f === 'box' ? { w: 6, h: 7 } : { w: 7.5, h: 7.5 }
+const medida = (f: Forma) => f === 'larga' ? { w: 14, h: 8 } : f === 'redonda' ? { w: 9.5, h: 9.5 } : f === 'box' ? { w: 7.5, h: 8.5 } : { w: 9, h: 9 }
 const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+/** Si el texto no entra en el ancho de la mesa, se achica para que entre */
+const ajustar = (t: string, ancho1: number, max: number) => t.length * ancho1 > max ? { textLength: max, lengthAdjust: 'spacingAndGlyphs' as const } : {}
 
-export interface InfoMesa { estado: string; texto?: string; total?: string; llama?: boolean; junta?: string }
+/** Lo que se ve de cada mesa en el plano */
+export interface InfoMesa {
+  estado: string; texto?: string; total?: string; llama?: boolean; junta?: string
+  paso?: string          // en qué anda: En cola, Preparando, ¡Listo!, Comiendo, Cuenta…
+  tono?: 'ok' | 'warn' | 'acc' | 'crit'
+  tiempo?: string        // hace cuánto está sentada
+  gente?: number | null  // comensales
+  reserva?: string       // libre con reserva: "21:00 Pérez"
+  detalle?: string       // todo junto, para el cartelito al pasar el mouse
+}
 
-export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomodar, onMover }: {
+export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomodar, onMover, onPasar }: {
   sector?: SectorPlano; mesas: Mesa[]; sel: number | null; onSel: (id: number) => void; info: (m: Mesa) => InfoMesa
   acomodar: boolean; onMover: (m: Mesa, x: number, y: number, forma: Forma) => void
+  onPasar?: (m: Mesa) => void   // pasarla al otro plano (adentro ↔ afuera)
 }) {
   const svg = useRef<SVGSVGElement>(null)
+  const [elegida, setElegida] = useState<number | null>(null)
   const [arrastre, setArrastre] = useState<{ id: number; dx: number; dy: number; x: number; y: number; movio: boolean } | null>(null)
   const punto = (e: PE) => {
     const s = svg.current!, p = s.createSVGPoint(); p.x = e.clientX; p.y = e.clientY
@@ -55,7 +68,7 @@ export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomod
         if (!arrastre) return
         const m = mesas.find((x) => x.id === arrastre.id)!, i = ordenadas.indexOf(m), l = lugarDe(m, i, sector)
         if (arrastre.movio) onMover(m, Math.round(limitar(arrastre.x, 4, ANCHO - 4) * 10) / 10, Math.round(limitar(arrastre.y, 4, ALTO - 4) * 10) / 10, l.f)
-        else onMover(m, l.x, l.y, FORMAS[(FORMAS.indexOf(l.f) + 1) % FORMAS.length])
+        setElegida(m.id)
         setArrastre(null)
       }}>
       {sector === 'afuera' ? <DecoPatio /> : <DecoSalon />}
@@ -71,15 +84,36 @@ export function PlanoSalon({ sector = 'adentro', mesas, sel, onSel, info, acomod
             const p = punto(e); setArrastre({ id: m.id, dx: p.x - l.x, dy: p.y - l.y, x: l.x, y: l.y, movio: false })
           }}
           onClick={() => { if (!acomodar) onSel(m.id) }}>
+          {inf.detalle && <title>{inf.detalle}</title>}
           {l.f === 'redonda' ? <circle className="pl-tabla" r={d.w / 2} /> : <rect className="pl-tabla" x={-d.w / 2} y={-d.h / 2} width={d.w} height={d.h} rx={l.f === 'box' ? 0.4 : 0.9} />}
           {l.f === 'box' && <rect className="pl-banco" x={d.w / 2 + 0.4} y={-d.h / 2} width="1.4" height={d.h} rx="0.3" />}
-          <text className="pl-num" y={inf.total ? -0.2 : 1.4} textAnchor="middle">{m.numero}</text>
-          {inf.total && <text className="pl-total" y="2.6" textAnchor="middle">{inf.total}</text>}
-          {inf.junta && <text className="pl-total" y="2.6" textAnchor="middle">🔗 {inf.junta}</text>}
-          {inf.llama && <circle className="pl-llama" cx={d.w / 2 - 0.6} cy={-d.h / 2 + 0.6} r="1.3" />}
+          {elegida === m.id && acomodar && <rect className="pl-elegida" x={-d.w / 2 - 1} y={-d.h / 2 - 1} width={d.w + 2} height={d.h + 2} rx="1.2" />}
+          {(() => {
+            const ocupada = !!(inf.paso || inf.total), top = -d.h / 2
+            if (inf.junta) return <><text className="pl-num" y="-0.3" textAnchor="middle">{m.numero}</text><text className="pl-dato" y="2.4" textAnchor="middle">🔗 con la {inf.junta}</text></>
+            if (!ocupada) return <><text className="pl-num" y={inf.reserva ? 0 : 1.1} textAnchor="middle">{m.numero}</text>
+              {inf.reserva ? <text className="pl-dato" y="2.6" textAnchor="middle">📅 {inf.reserva}</text> : <text className="pl-libre" y="3.2" textAnchor="middle">libre</text>}</>
+            return <>
+              <text className="pl-num chico" x={-d.w / 2 + 0.9} y={top + 3} textAnchor="start">{m.numero}</text>
+              {inf.gente ? <text className="pl-dato" x={d.w / 2 - 0.8} y={top + 2.4} textAnchor="end">👥{inf.gente}</text> : null}
+              {inf.paso && <text className={`pl-paso ${inf.tono ?? ''}`} y={0.9} textAnchor="middle" {...ajustar(inf.paso, 1.05, d.w - 1.2)}>{inf.paso}</text>}
+              {inf.total && <text className="pl-dato abajo" x={-d.w / 2 + 0.7} y={d.h / 2 - 1} textAnchor="start">{inf.total}</text>}
+              {inf.tiempo && <text className="pl-dato abajo" x={d.w / 2 - 0.7} y={d.h / 2 - 1} textAnchor="end">{inf.tiempo}</text>}
+            </>
+          })()}
+          {inf.llama && <circle className="pl-llama" cx={d.w / 2 - 0.4} cy={-d.h / 2 + 0.4} r="1.3" />}
         </g>
       })}
     </svg>
+    {acomodar && (() => {
+      const m = mesas.find((x) => x.id === elegida); if (!m) return <p className="plano-elegi">Tocá una mesa para cambiarle la forma o pasarla {sector === 'afuera' ? 'adentro' : 'afuera'}.</p>
+      const l = lugarDe(m, ordenadas.indexOf(m), sector)
+      return <div className="plano-elegi" id="pl-elegida">
+        <b>Mesa {m.numero}</b>
+        <div className="chips">{FORMAS.map((f) => <button key={f} className="chip" aria-pressed={l.f === f} onClick={() => onMover(m, l.x, l.y, f)}>{NOMBRE_FORMA[f]}</button>)}</div>
+        {onPasar && <button className="btn sm" id="pl-pasar" onClick={() => { setElegida(null); onPasar(m) }}>{sector === 'afuera' ? '🏠 Pasarla adentro' : '☀️ Pasarla afuera'}</button>}
+      </div>
+    })()}
   </div>
 }
 
@@ -101,11 +135,12 @@ function DecoSalon() {
     {/* Columna */}
     <rect className="pl-columna" x="47" y="31" width="3" height="3" />
     {/* Barra con las banquetas y la caja */}
-    <rect className="pl-barra" x="1" y="56.5" width="44" height="6.5" rx="0.8" />
-    <text className="pl-rotulo claro" x="23" y="61" textAnchor="middle">BARRA</text>
-    <rect className="pl-caja" x="2" y="57.3" width="6" height="4.8" rx="0.5" /><text className="pl-rotulo claro" x="5" y="60.6" textAnchor="middle">caja</text>
-    {[13, 20, 27, 34, 41].map((x, k) => <g key={x} className="pl-banqueta"><rect x={x - 1.8} y="51.2" width="3.6" height="3.6" rx="0.6" /><text x={x} y="53.8" textAnchor="middle">{k + 1}</text></g>)}
-    <rect className="pl-heladera" x="47" y="56.5" width="5" height="6.5" rx="0.5" /><text className="pl-rotulo" x="49.5" y="55.3" textAnchor="middle">heladera</text>
+    <rect className="pl-barra" x="9" y="56.5" width="44" height="6.5" rx="0.8" />
+    <text className="pl-rotulo claro" x="31" y="61" textAnchor="middle">BARRA</text>
+    <rect className="pl-caja" x="10" y="57.3" width="6" height="4.8" rx="0.5" /><text className="pl-rotulo claro" x="13" y="60.6" textAnchor="middle">caja</text>
+    {[21, 28, 35, 42, 49].map((x, k) => <g key={x} className="pl-banqueta"><rect x={x - 1.8} y="51.2" width="3.6" height="3.6" rx="0.6" /><text x={x} y="53.8" textAnchor="middle">{k + 1}</text></g>)}
+    {/* Heladera: a la izquierda, del lado de afuera de la barra */}
+    <rect className="pl-heladera" x="1.5" y="52" width="5.5" height="10" rx="0.5" /><text className="pl-rotulo" x="1.5" y="50.8" textAnchor="start">heladera</text>
 
   </>
 }
