@@ -110,7 +110,8 @@ function AnotarPago({ c, medios, onCerrar, onListo }: { c: Cliente; medios: Medi
     <label className="campo">¿Cuánto pagó?<input id="cp-monto" type="number" min={0} inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} autoFocus />
       {saldo > 0 && <small className="muted">Debe {plata(saldo)}. {n > 0 && (n < saldo - 0.5 ? `Va a quedar debiendo ${plata(saldo - n)}.` : n > saldo + 0.5 ? `Le van a quedar ${plata(n - saldo)} a favor.` : 'Queda al día.')}</small>}</label>
     <div className="campo">¿Con qué pagó?<div className="opts" id="cp-medio">{medios.map((m) => <button key={m.nombre} type="button" className="opt" aria-pressed={medio === m.nombre} onClick={() => setMedio(m.nombre)}>{m.nombre}</button>)}</div>
-      <small className="muted">La plata entra en la cuenta de ese medio. El efectivo suma en la caja de hoy.</small></div>
+      <small className="muted">La plata entra en la cuenta de ese medio. El efectivo suma en la caja de hoy.</small>
+      {medios.find((m) => m.nombre === medio)?.exige_factura && <div className="notice" id="cp-factura" style={{ marginTop: 6 }}>Con {medio} tiene que haber factura: los consumos de {c.nombre} que no la tengan van a aparecer en la <b>Caja → Facturas pendientes</b> para hacerla a su nombre.</div>}</div>
     <label className="campo">Nota (opcional)<input id="cp-nota" maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej.: pagó la mitad" /></label>
   </Modal>
 }

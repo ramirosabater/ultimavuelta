@@ -48,11 +48,13 @@ export default function Cuentas() {
     <div className="rep-grid" style={{ marginTop: 0 }}>
       <section className="panel" data-ayuda="medios-pago">
         <div className="fila" style={{ marginBottom: 6 }}><h3 className="grow">Medios de pago</h3><button className="btn sm" onClick={() => setVentana('medio')}>Agregar</button></div>
-        <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>Adónde entra lo que se cobra con cada uno.</p>
+        <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>Adónde entra lo que se cobra con cada uno. Los marcados <b>🧾 Siempre con factura</b> no dejan cobrar sin factura (tarjeta, débito, QR, transferencia).</p>
         <div className="rows">{medios.map((m) => <div className="row" key={m.nombre} style={m.activo ? undefined : { opacity: 0.55 }}>
           <b className="grow">{m.nombre}</b>
           <select aria-label={`Cuenta de ${m.nombre}`} value={m.cuenta_id ?? ''} style={{ width: 'auto' }} onChange={(e) => correr(async () => { const { error } = await supabase.from('medios_pago').update({ cuenta_id: e.target.value ? Number(e.target.value) : null }).eq('nombre', m.nombre); if (error) throw new Error(error.message); d.recargar() }, 'Guardado')}>
             <option value="">Sin cuenta</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
+          {m.nombre !== 'Cuenta corriente' && <button className="chip" aria-pressed={!!m.exige_factura} title="Si está marcado, lo cobrado con este medio va siempre con factura"
+            onClick={() => correr(async () => { const { error } = await supabase.from('medios_pago').update({ exige_factura: !m.exige_factura }).eq('nombre', m.nombre); if (error) throw new Error(error.message); d.recargar() }, m.exige_factura ? `${m.nombre}: ya no exige factura` : `${m.nombre}: siempre con factura`)}>🧾 Siempre con factura</button>}
           <button className="btn sm ghost" onClick={() => correr(async () => { await supabase.from('medios_pago').update({ activo: !m.activo }).eq('nombre', m.nombre); d.recargar() }, m.activo ? 'Medio desactivado' : 'Medio activado')}>{m.activo ? 'Desactivar' : 'Activar'}</button>
         </div>)}</div>
       </section>

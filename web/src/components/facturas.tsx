@@ -50,8 +50,8 @@ export function ResultadoFactura({ f, error, onReintentar, ocupado }: { f: Factu
 }
 
 /** Facturar un ticket ya cobrado (desde la Caja) */
-export function FacturarTicket({ ticket, total, tope, onCerrar, onListo }: { ticket: number; total: number; tope: number; onCerrar: () => void; onListo: () => void }) {
-  const [r, setR] = useState<Receptor>({})
+export function FacturarTicket({ ticket, total, tope, inicial, onCerrar, onListo }: { ticket: number; total: number; tope: number; inicial?: Receptor; onCerrar: () => void; onListo: () => void }) {
+  const [r, setR] = useState<Receptor>(inicial ?? {})
   const [f, setF] = useState<Factura | null>(null)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)

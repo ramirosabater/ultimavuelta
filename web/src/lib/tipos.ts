@@ -48,7 +48,7 @@ export interface Pedido {
 export interface Llamado { mesa_id: number; creado: string; motivo?: 'mozo' | 'cuenta' }
 
 export interface Cuenta { id: number; nombre: string; tipo: 'Efectivo' | 'Banco' | 'Billetera virtual'; saldo_inicial: number; desde: string; orden: number; activa: boolean }
-export interface MedioPago { nombre: string; cuenta_id: number | null; orden: number; activo: boolean }
+export interface MedioPago { nombre: string; cuenta_id: number | null; orden: number; activo: boolean; exige_factura?: boolean }
 export interface Jornada {
   fecha: string; apertura: number | null; abierta_en: string | null; cierre_contado: number | null
   cierre_esperado: number | null; cerrada_en: string | null

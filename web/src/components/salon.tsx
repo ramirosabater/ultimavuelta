@@ -156,7 +156,11 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
   const montoCC = Math.round((dividida ? (partesDiv ?? []).filter((p) => p.medio === CC).reduce((x, p) => x + p.monto, 0)
     : pagos ? pagos.filter((p) => p.medio === CC).reduce((x, p) => x + (Number(p.monto) || 0), 0) : elegido === CC ? aCobrar : 0) * 100) / 100
   const facturable = !!fac.datos?.activa
-  const facturar = facturable && (conFactura ?? fac.datos!.facturar_siempre)
+  // Con tarjeta, débito, QR o transferencia va siempre con factura
+  const usados = dividida ? (partesDiv ?? []).map((p) => p.medio) : pagos ? pagos.filter((p) => Number(p.monto) > 0).map((p) => p.medio) : [elegido]
+  const exigen = [...new Set(usados.filter((n) => lista.find((m) => m.nombre === n)?.exige_factura))]
+  const obligada = exigen.length > 0
+  const facturar = facturable && (obligada || (conFactura ?? fac.datos!.facturar_siempre))
   const faltaDoc = facturar && total >= (fac.datos?.tope ?? Infinity) && !(receptor.doc_nro ?? '').replace(/\D/g, '')
   const cambiarPago = (k: number, c: Partial<Pago>) => setPagos((ps) => (ps ?? []).map((p, i) => (i === k ? { ...p, ...c } : p)))
   function dosMedios() {
@@ -249,9 +253,10 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
     <div className="campo" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
       <span>Factura ARCA {facturable && fac.datos!.ambiente === 'homologacion' && <span className="pill">modo prueba</span>}</span>
       <div className="opts" id="c-factura">
-        <button className="opt" aria-pressed={!facturar} onClick={() => setConFactura(false)}>Sin factura</button>
+        <button className="opt" aria-pressed={!facturar} disabled={obligada && facturable} onClick={() => setConFactura(false)}>Sin factura</button>
         <button className="opt" aria-pressed={facturar} disabled={!facturable} onClick={() => setConFactura(true)}>Con factura C</button>
       </div>
+      {obligada && facturable && <small id="c-obligada" style={{ color: 'var(--acc-ink, inherit)', fontWeight: 600 }}>Se cobra con {exigen.join(' y ')}: va siempre con factura.</small>}
       {!facturable ? <small className="muted">La facturación con ARCA todavía no está activada{perfil?.rol === 'admin' ? <> (se activa en <b>Administración → Facturación</b>)</> : ' (la activa un dueño)'}. Igual se imprime el ticket.</small>
         : facturar ? <CamposReceptor r={receptor} set={setReceptor} total={total} tope={fac.datos!.tope} />
         : <small className="muted">Esta venta se cobra sin factura. Si después hace falta, se factura desde la Caja.</small>}
