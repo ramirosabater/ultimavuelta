@@ -3,11 +3,11 @@ import { rpc, tabla, useConsulta } from '../lib/datos'
 import { supabase } from '../lib/supabase'
 import { fecha, jornada, plata } from '../lib/formato'
 import type { Categoria, Factura, MedioPago, Mesa, PedidoItem, Producto, TipoCuenta } from '../lib/tipos'
-import { Modal, Pill, useAccion } from './ui'
+import { Modal, Pill, useAccion, useToast } from './ui'
 import { TIPOS_CUENTA, etiquetaMesa } from '../lib/mesas'
 import { facturarTicket, type EstadoFacturacion, type Receptor } from '../lib/factura'
 import { CamposReceptor, ResultadoFactura } from './facturas'
-import { imprimirTicket } from '../lib/ticket'
+import { imprimirCuenta, imprimirTicket } from '../lib/ticket'
 import { useAuth } from '../auth/AuthProvider'
 import { CadaUno, PartesIguales, imprimirPartes, type Parte } from './dividir'
 import { CC, ElegirCliente } from './clienteCC'
@@ -110,6 +110,7 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
   const destino = useConsulta(() => rpc<string>('jornada_caja'))
   const fac = useConsulta(() => rpc<EstadoFacturacion | null>('facturacion_estado').catch(() => null))
   const { perfil } = useAuth()
+  const avisar = useToast()
   const [conFactura, setConFactura] = useState<boolean | null>(null)
   const [receptor, setReceptor] = useState<Receptor>({})
   // Después de cobrar: el ticket y cómo salió la factura
@@ -196,6 +197,7 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
   return <Modal titulo={`Cobrar · ${etiquetaMesa(mesa)}`} onCerrar={onCerrar} ancho={modo === 'cada' ? 660 : undefined}
     pie={<><div className="grow"><div className="label">Total a cobrar</div><div className="mono" style={{ fontWeight: 600, fontSize: 22 }}>{plata(aCobrar)}</div>
       {prop > 0 && <small className="muted">{plata(total)} + {plata(prop)} de propina</small>}</div>
+      <button className="btn" id="c-cuenta" title="La cuenta para llevar a la mesa (no es factura)" onClick={() => { try { imprimirCuenta({ local: NOMBRE, mesa: etiquetaMesa(mesa), comensales: mesa.comensales, items: agrupados, descuentoPct: d }) } catch (e) { avisar(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir cuenta</button>
       <button className="btn pri" disabled={ocupado || !elegido || faltaDoc || !pagosOk || (montoCC > 0 && !cliente)} onClick={async () => {
         let t: { id: number; total: number } | null = null
         const lp = dividida ? (partesDiv ?? []).map((p) => ({ medio: p.medio, monto: p.monto })) : pagos ? pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ medio: p.medio, monto: Number(p.monto) })) : null

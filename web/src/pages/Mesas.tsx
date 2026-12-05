@@ -10,6 +10,8 @@ import { hora } from '../lib/reservas'
 import { Sentar, momentoReserva } from '../components/reservas'
 import { AbrirCuenta, AbrirMesa, CargarPedido, Cobrar, CorregirItem, Items, MoverMesa, PasarItems } from '../components/salon'
 import { Cabeza, Modal, Pill, useAccion, useToast } from '../components/ui'
+import { imprimirCuenta } from '../lib/ticket'
+import { NOMBRE } from '../lib/marca'
 import { PlanoSalon, lugarDe, type Forma, type InfoMesa } from '../components/plano'
 
 type Vista = 'plano' | 'tarjetas'
@@ -260,6 +262,7 @@ export default function Mesas() {
             <button className="btn pri" onClick={() => setVentana({ tipo: 'pedido', mesa })}>Agregar pedido</button>
             {mesa.estado !== 'cuenta' && <button className="btn" disabled={ocupado} onClick={() => accion(() => rpc('pedir_cuenta', { p_mesa: mesa.id }), `${etiquetaMesa(mesa)} pidió la cuenta`)}>Pidió la cuenta</button>}
             {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" onClick={() => setVentana({ tipo: 'cobrar', mesa })}>Cobrar</button>}
+            {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" id="m-cuenta" title="La cuenta para llevar a la mesa (no es factura)" onClick={() => { try { imprimirCuenta({ local: NOMBRE, mesa: etiquetaMesa(mesa), comensales: mesa.comensales, items: deMesa(mesa.id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? []) }) } catch (e) { avisar(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir cuenta</button>}
             {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn ghost" onClick={() => setVentana({ tipo: 'separar', mesa })} data-ayuda="separar">Separar o pasar productos</button>}
             {!mesa.temporal && <button className="btn ghost" data-ayuda="juntar" onClick={() => setVentana({ tipo: 'juntar', mesa })}>Juntar con otras mesas</button>}
             {!mesa.temporal && <button className="btn ghost" onClick={() => setVentana({ tipo: 'mover', mesa })}>Pasar a otra mesa</button>}

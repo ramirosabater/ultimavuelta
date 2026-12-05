@@ -55,3 +55,52 @@ export async function imprimirTicket(id: number, auto = true) {
     if (auto) w.setTimeout(() => w.print(), 350)
   } catch (e) { w.close(); throw e }
 }
+
+/** La cuenta (precuenta) para llevar a la mesa antes de cobrar: lo consumido, el total y una propina sugerida. No es comprobante. */
+export interface DatosCuenta {
+  local: string; mesa: string; comensales?: number | null
+  items: { nombre: string; cantidad: number; precio: number; cortesia?: boolean }[]
+  descuentoPct?: number
+}
+export function htmlCuenta({ local, mesa, comensales, items, descuentoPct }: DatosCuenta) {
+  const g = new Map<string, { nombre: string; cantidad: number; precio: number }>()
+  for (const i of items) { const precio = i.cortesia ? 0 : Number(i.precio); const k = `${i.nombre}|${precio}`; const x = g.get(k); if (x) x.cantidad += i.cantidad; else g.set(k, { nombre: i.nombre, cantidad: i.cantidad, precio }) }
+  const lista = [...g.values()]
+  const sub = lista.reduce((s, i) => s + i.cantidad * i.precio, 0)
+  const d = Math.min(100, Math.max(0, Number(descuentoPct) || 0))
+  const total = Math.round(sub * (1 - d / 100) * 100) / 100
+  const h = new Date()
+  const cuando = `${h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+  const filas = lista.map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.cantidad > 1 && i.precio ? `<div class="m">${i.cantidad} × ${plata(i.precio)}</div>` : ''}</td><td class="r">${i.precio ? plata(i.cantidad * i.precio) : 'invita la casa'}</td></tr>`).join('')
+  const sug = [10, 15].map((p) => `<tr class="m"><td>Con ${p} % de propina</td><td class="r">${plata(Math.round(total * (1 + p / 100) / 100) * 100)}</td></tr>`).join('')
+  const porCabeza = comensales && comensales > 1 ? `<tr class="m"><td>Entre ${comensales}, c/u</td><td class="r">${plata(Math.ceil(total / comensales / 10) * 10)}</td></tr>` : ''
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuenta ${esc(mesa)}</title>
+<style>
+  @page { margin: 2mm 3mm }
+  body { font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #000; background: #fff; margin: 0 auto; padding: 8px; max-width: 72mm }
+  h1 { font-size: 17px; text-align: center; margin: 0 } h2 { font-size: 15px; text-align: center; margin: 4px 0 0; letter-spacing: 2px }
+  .c { text-align: center } .nw { white-space: nowrap } .r { text-align: right; white-space: nowrap } .m { color: #444; font-size: 12px }
+  table { width: 100%; border-collapse: collapse } td { padding: 1px 0; vertical-align: top }
+  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0 }
+  .tot td { font-size: 18px; font-weight: 700; padding-top: 3px }
+  .acc { display: flex; gap: 8px; justify-content: center; margin: 0 0 12px } .acc button { font: 600 14px system-ui; padding: 8px 14px; border-radius: 8px; border: 1px solid #000; background: #fff; cursor: pointer }
+  @media print { .acc { display: none } }
+</style></head><body>
+<div class="acc"><button onclick="print()">Imprimir</button><button onclick="close()">Cerrar</button></div>
+<h1>${esc(local)}</h1><h2>CUENTA</h2>
+<hr><table><tr><td class="nw"><b>${esc(mesa)}</b>${comensales ? ` · ${comensales} pers.` : ''}</td><td class="r">${cuando}</td></tr></table>
+<hr><table>${filas}</table><hr>
+<table>${d ? `<tr><td>Subtotal</td><td class="r">${plata(sub)}</td></tr><tr><td>Descuento ${d} %</td><td class="r">−${plata(sub - total)}</td></tr>` : ''}
+<tr class="tot"><td>TOTAL</td><td class="r">${plata(total)}</td></tr>${porCabeza}</table>
+<hr><div class="m">Propina (no incluida):</div><table>${sug}</table>
+<hr><div class="c m">No válido como factura · Si necesitás factura, pedila al pagar</div><div class="c">¡Gracias por venir!</div>
+</body></html>`
+}
+
+/** Abre la cuenta en una ventana lista para imprimir en la tiquetera. Se llama desde un clic. */
+export function imprimirCuenta(datos: DatosCuenta, auto = true) {
+  const w = window.open('', '_blank', 'width=420,height=640')
+  if (!w) throw new Error('El navegador bloqueó la ventana de la cuenta. Permití las ventanas emergentes para este sitio.')
+  w.document.open(); w.document.write(htmlCuenta(datos)); w.document.close()
+  if (auto) w.setTimeout(() => w.print(), 350)
+}
