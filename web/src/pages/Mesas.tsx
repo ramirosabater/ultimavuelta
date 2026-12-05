@@ -241,7 +241,12 @@ export default function Mesas() {
           <Items items={p.pedido_items ?? []} onItem={p.confirmado ? (i) => setVentana({ tipo: 'item', mesa, item: i as PedidoItem, prep: ((i as PedidoItem).estacion === 'cocina' ? p.est_cocina : p.est_barra) !== 'pendiente' }) : undefined} />
           <div className="fila">
             {!p.confirmado && <button className="btn sm pri" disabled={ocupado} onClick={() => accion(() => rpc('confirmar_pedido', { p_pedido: p.id }), 'Pedido enviado a preparar')}>Confirmar</button>}
-            {p.confirmado && (p.est_cocina === 'listo' || p.est_barra === 'listo') && <button className="btn sm" disabled={ocupado} onClick={() => accion(() => rpc('entregar_pedido', { p_pedido: p.id }), 'Entregado')}>Marcar entregado</button>}
+            {/* Entregado: aunque cocina o bebidas no lo hayan marcado listo (ej.: la bebida la sirvió el mozo) */}
+            {p.confirmado && ([['cocina', p.est_cocina, '🍳 Cocina'], ['barra', p.est_barra, '🍹 Bebidas']] as const).filter(([, e]) => e && e !== 'entregado').map(([est, e, nom]) =>
+              <button key={est} className={`btn sm${e === 'listo' ? ' pri' : ''}`} disabled={ocupado} onClick={() => accion(async () => {
+                if (e !== 'listo') await rpc('avanzar_comanda', { p_pedido: p.id, p_estacion: est, p_estado: 'listo' })
+                await rpc('avanzar_comanda', { p_pedido: p.id, p_estacion: est, p_estado: 'entregado' })
+              }, `${nom.slice(3)}: entregado`)}>✓ {nom} entregado</button>)}
             {(!p.confirmado || gestion || ((p.est_cocina ?? 'pendiente') === 'pendiente' && (p.est_barra ?? 'pendiente') === 'pendiente')) &&
               <button className="btn sm ghost danger" disabled={ocupado} onClick={() => accion(() => rpc('anular_pedido', { p_pedido: p.id }), p.confirmado ? 'Pedido anulado' : 'Pedido rechazado')}>{p.confirmado ? 'Anular' : 'Rechazar'}</button>}
           </div>
