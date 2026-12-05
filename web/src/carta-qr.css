@@ -125,3 +125,6 @@ body.body-madera { background: #1f130b; }
 
 .pub-donde-t { color: var(--crema); opacity: .75; font-size: 13px; display: block; margin-bottom: 4px; }
 .pub-donde .pub-nota-ops button { min-width: 88px; }
+
+/* Qué es cada producto, en "Tu pedido" */
+.madera .pub-ped-desc { font-size: 15px; color: var(--crema); opacity: .8; margin-top: 2px; line-height: 1.3; }

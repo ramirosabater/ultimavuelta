@@ -191,6 +191,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       <div className="m-h"><h2>Tu pedido</h2><button className="btn sm ghost" onClick={() => setVerCarrito(false)}>Seguir mirando</button></div>
       <div className="m-b">{items.map((x) => <div key={x.p.id} style={{ marginBottom: 12 }}>
         <div className="fila"><b className="grow">{x.n}× {x.p.nombre}</b><span className="mono">{plata(x.n * Number(x.p.precio))}</span></div>
+        {x.p.descripcion && <div className="pub-ped-desc">{x.p.descripcion}</div>}
         {(() => {
           const ops = opcionesDe(x.p.descripcion), poner = (nota: string) => setCarrito((k) => ({ ...k, [x.p.id]: { ...k[x.p.id], nota } }))
           return <div className={`pub-nota${ops.length && !x.nota ? ' falta' : ''}`}>
