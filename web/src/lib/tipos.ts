@@ -12,6 +12,7 @@ export interface Producto {
   id: number; nombre: string; descripcion: string | null; categoria_id: number; precio: number; estacion: Estacion
   activo: boolean; controla_stock: boolean; stock: number; stock_min: number; orden: number
   foto?: string | null; graduacion?: number | null; ibu?: number | null
+  sin_insumo?: boolean   // se terminó un artículo que lleva (y ese artículo pausa la carta)
 }
 export interface Proveedor {
   id: number; nombre: string; rubro: string | null; cuit: string | null; contacto: string | null; telefono: string | null
@@ -21,6 +22,7 @@ export interface Insumo {
   id: number; nombre: string; unidad: string; cantidad: number; minimo: number; costo: number; merma_pct: number
   pack: number | null; pack_nombre: string | null; proveedor_id: number | null; vence: string | null; activo: boolean
   rinde_coccion: number; referencia_id: number | null
+  pausa_carta?: boolean; pausa_pendiente?: boolean   // si se acaba, lo que lo lleva sale "Agotado" (pendiente: se prende con la primera carga)
 }
 /** Tabla de referencia: merma de limpieza, rinde al cocinar (cocido / limpio) y porción típica */
 export interface Referencia {

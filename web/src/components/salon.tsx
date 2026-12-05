@@ -80,7 +80,7 @@ export function CargarPedido({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar
     })}</div>}
     {!datos ? <p className="cargando">Cargando la carta…</p> : !datos.prods.length ? <div className="kempty">La carta está vacía. Cargá productos en Carta y QR.</div> :
       <div className="prod-grid">{visibles.map((p) => {
-        const ago = p.controla_stock && p.stock <= 0, q = enCarrito(p.id)
+        const ago = (p.controla_stock && p.stock <= 0) || !!p.sin_insumo, q = enCarrito(p.id)
         return <button key={p.id} className="prod-btn" disabled={ago} onClick={() => sumar(p, 1)} aria-label={`Agregar ${p.nombre}`}>
           <b>{p.nombre}</b><span className="mono">{ago ? 'Agotado' : plata(p.precio)}{p.controla_stock && !ago ? ` · quedan ${p.stock}` : ''}</span>
           {q > 0 && <span className="q">{q}</span>}

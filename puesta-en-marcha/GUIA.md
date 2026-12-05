@@ -100,6 +100,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `28-pago-parcial.sql` | «Paga una parte»: alguien se va antes y deja una plata; se cobra (con ticket y factura si corresponde) y la mesa sigue abierta con lo que falta. Al cobrar la mesa se descuenta. Se puede pegar más de una vez |
 | `29-borrar-gastos.sql` | Borrar gastos con aviso claro si no se puede; los gastos fijos borrados no reaparecen; borrar gastos de caja desde Caja. Se puede pegar más de una vez |
 | `30-pausar-qr.sql` | Botón en Mesas para pausar los pedidos por QR (con el local lleno): la carta y los precios se siguen viendo y se puede llamar a la moza. Se puede pegar más de una vez |
+| `31-pausa-sin-stock.sql` | Cuando se termina el barril de una cerveza o una botella de la barra, lo que la lleva sale «Agotado» solo en la carta y en la comanda, y vuelve cuando entra stock. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

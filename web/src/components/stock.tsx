@@ -64,6 +64,7 @@ export function ArticuloForm({ insumo, desde, proveedores, onCerrar, onListo }: 
     minimo: String(insumo?.minimo ?? 0), merma_pct: String(insumo?.merma_pct ?? desde?.limpieza_pct ?? 0), pack: String(insumo?.pack ?? ''), pack_nombre: insumo?.pack_nombre ?? '',
     proveedor_id: insumo?.proveedor_id ? String(insumo.proveedor_id) : '', vence: insumo?.vence ?? '',
     rinde: String(Math.round(Number(insumo?.rinde_coccion ?? desde?.rinde_coccion ?? 1) * 1000) / 10),
+    pausa: !!(insumo?.pausa_carta || insumo?.pausa_pendiente),
     referencia_id: insumo?.referencia_id ? String(insumo.referencia_id) : desde ? String(desde.id) : '',
   })
   const refs = useConsulta(() => tabla<Referencia[]>(supabase.from('referencias').select('*').order('id')))
@@ -85,6 +86,7 @@ export function ArticuloForm({ insumo, desde, proveedores, onCerrar, onListo }: 
       proveedor_id: f.proveedor_id ? Number(f.proveedor_id) : null, vence: f.vence || null,
       rinde_coccion: Math.min(6, Math.max(0.01, (Number(f.rinde) || 100) / 100)), referencia_id: f.referencia_id ? Number(f.referencia_id) : null,
       ...(insumo ? {} : { cantidad: Number(f.cantidad) || 0 }),
+      ...(f.pausa !== !!(insumo?.pausa_carta || insumo?.pausa_pendiente) ? { pausa_carta: f.pausa, pausa_pendiente: false } : {}),
     }
     const ok = await correr(async () => {
       const { error } = insumo ? await supabase.from('insumos').update(fila).eq('id', insumo.id) : await supabase.from('insumos').insert(fila)
@@ -129,6 +131,9 @@ export function ArticuloForm({ insumo, desde, proveedores, onCerrar, onListo }: 
       <label className="campo">Proveedor<select id="i-prov" value={f.proveedor_id} onChange={set('proveedor_id')}><option value="">Sin proveedor</option>{proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
       <label className="campo">Vence<input id="i-vence" type="date" value={f.vence} onChange={set('vence')} /></label>
     </div>
+    <label className="check" style={{ alignItems: 'flex-start', gap: 8, margin: '4px 0 10px' }}><input type="checkbox" id="i-pausa" checked={f.pausa} onChange={(e) => setF({ ...f, pausa: e.target.checked })} />
+      <span><b>Si se acaba, pausar en la carta</b><br /><small className="muted">Cuando no alcanza para servir uno más, lo que lo lleva sale «Agotado» (en el QR y al cargar pedidos) y vuelve solo cuando entra stock.
+        {insumo?.pausa_pendiente && f.pausa && ' Se activa con la primera carga de stock.'}</small></span></label>
     {err && <div className="err">{err}</div>}
   </Modal>
 }
