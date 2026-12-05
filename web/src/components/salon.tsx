@@ -254,13 +254,11 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
         <button className="opt" id="c-modo-parte" aria-pressed={parte} onClick={() => { setModo('parte'); setPagos(null); setDesc('0'); if (medio === CC) setMedio('') }}>Paga una parte</button>
       </div></div>
     {parte && <div className="parte-box" id="c-parte-box">
-      <small className="muted">Alguien se va antes y deja una plata: se cobra eso (con su ticket y su factura si corresponde) y la mesa sigue abierta con lo que falta.</small>
+      <small className="muted">Poné el monto que deja el que se va. Se cobra eso (con su ticket y su factura si corresponde) y la mesa sigue abierta con lo que falta: <b>{plata(faltaMesa)}</b>.</small>
       <div className="two">
         <label className="campo">¿Cuánto paga?<input id="c-parte" type="number" min={0} inputMode="numeric" placeholder="$" value={montoParte} onChange={(e) => setMontoParte(e.target.value)} autoFocus /></label>
         <label className="campo">¿Quién? (opcional)<input id="c-quien" maxLength={30} placeholder="Ej.: Pedro" value={quien} onChange={(e) => setQuien(e.target.value)} /></label>
       </div>
-      {(mesa.comensales ?? 0) >= 2 && <div className="fila">{[mesa.comensales!, ...(mesa.comensales! > 2 ? [2] : [])].map((n) =>
-        <button key={n} type="button" className="btn sm" onClick={() => setMontoParte(String(Math.round(faltaMesa / n / 100) * 100))}>{n === 2 && mesa.comensales !== 2 ? 'La mitad' : `1 de ${n}`} · {plata(Math.round(faltaMesa / n / 100) * 100)}</button>)}</div>}
       {nParte > 0 && !parteOk && <small style={{ color: 'var(--crit, #b00)' }}>Tiene que ser menos de {plata(faltaMesa)} (lo que falta). Si pagan todo, elegí «Todo junto».</small>}
       {parteOk && <small id="c-parte-queda">Después de esto falta pagar <b>{plata(faltaMesa - nParte)}</b>.</small>}
     </div>}
