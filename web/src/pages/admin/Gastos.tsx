@@ -84,7 +84,8 @@ export default function Gastos() {
       {g.datos.pendientes.length ? <div className="rows">{g.datos.pendientes.map((x) => <div className="row" key={x.id}>
         <div className="grow"><b>{x.concepto}</b><div className="muted" style={{ fontSize: 12 }}>{x.proveedores?.nombre || x.categoria} · {fechaCorta(x.fecha)}</div></div>
         {x.fijo_id && <Pill tono="acc">fijo</Pill>}{venceTexto(x.vence)}<span className="num mono">{Number(x.monto) > 0 ? plata(x.monto) : <span className="muted" style={{ fontSize: 12 }}>monto a cargar</span>}</span>
-        <button className="btn sm" onClick={() => setVentana({ t: 'pagar', g: x })}>Pagar</button></div>)}</div>
+        <button className="btn sm" onClick={() => setVentana({ t: 'pagar', g: x })}>Pagar</button>
+        <button className="btn sm ghost" onClick={() => setVentana({ t: 'editar', g: x })}>Editar</button></div>)}</div>
         : <div className="kempty">No debés nada. 🎉</div>}
     </section>
 
@@ -153,8 +154,9 @@ function GastoForm({ gasto, provs, cuentas, onCerrar, onListo }: { gasto: Gasto 
     if (ok) onListo()
   }
   async function borrar() {
-    if (!window.confirm('¿Borrar este gasto?')) return
-    if (await correr(async () => { const { error } = await supabase.from('gastos').delete().eq('id', gasto!.id); if (error) throw new Error(error.message) }, 'Gasto borrado')) onListo()
+    if (gasto!.origen === 'compra') { setErr('Este gasto es de una compra: para sacarlo anulá la compra en Stock → Compras (así también se descuenta el stock que entró).'); return }
+    if (!window.confirm(gasto!.fijo_id ? `¿Borrar «${gasto!.concepto}»? Es un gasto fijo: este mes no vuelve a aparecer (los próximos meses sí).` : `¿Borrar el gasto «${gasto!.concepto}» de ${plata(gasto!.monto)}?`)) return
+    if (await correr(() => rpc('borrar_gasto', { p_gasto: gasto!.id }), 'Gasto borrado')) onListo()
   }
   return <Modal titulo={gasto ? 'Editar gasto' : 'Nuevo gasto'} onCerrar={onCerrar}
     pie={<>{gasto && <button className="btn ghost danger" disabled={ocupado} onClick={borrar}>Borrar</button>}<span className="grow" /><button className="btn pri" disabled={ocupado} onClick={guardar}>Guardar</button></>}>

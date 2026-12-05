@@ -71,8 +71,8 @@ export default function Caja() {
   const totalMesa = (m: Mesa) => itemsDe(m).reduce((s, i) => s + i.cantidad * i.precio, 0)
   const porCobrar = [...mesas].filter((m) => m.activa && !m.junta_con).sort((a, b) => (a.estado === 'cuenta' ? 0 : 1) - (b.estado === 'cuenta' ? 0 : 1) || a.numero - b.numero)
   const movs = [
-    ...tickets.map((t) => ({ t, h: t.hora, txt: `${t.mesa_nombre ?? `Mesa ${t.mesa_numero ?? '—'}`} · ${(t.ticket_items ?? []).reduce((s, i) => s + i.cantidad, 0)} ítems`, med: mediosDe(t) + (Number(t.descuento_pct) ? ` · ${t.descuento_pct}% desc.` : '') + (Number(t.propina) ? ` · propina ${plata(t.propina!)}` : ''), m: Number(t.total) })),
-    ...gastos.map((g) => ({ t: null as Ticket | null, h: g.creado, txt: `Gasto: ${g.concepto}`, med: 'Efectivo', m: -Number(g.monto) })),
+    ...tickets.map((t) => ({ t, g: null as Gasto | null, h: t.hora, txt: `${t.mesa_nombre ?? `Mesa ${t.mesa_numero ?? '—'}`} · ${(t.ticket_items ?? []).reduce((s, i) => s + i.cantidad, 0)} ítems`, med: mediosDe(t) + (Number(t.descuento_pct) ? ` · ${t.descuento_pct}% desc.` : '') + (Number(t.propina) ? ` · propina ${plata(t.propina!)}` : ''), m: Number(t.total) })),
+    ...gastos.map((g) => ({ t: null as Ticket | null, g, h: g.creado, txt: `Gasto: ${g.concepto}`, med: 'Efectivo', m: -Number(g.monto) })),
   ].sort((a, b) => (a.h < b.h ? 1 : -1))
   const listo = () => { setVentana(null); recargar(); destino.recargar() }
   const jc = destino.datos
@@ -122,7 +122,9 @@ export default function Caja() {
 
     <section className="panel" style={{ marginTop: 16 }}><h3 style={{ marginBottom: 6 }}>Movimientos de hoy</h3>
       {movs.length ? <div className="tbl-wrap"><table><thead><tr><th>Hora</th><th>Detalle</th><th>Medio</th><th className="r">Importe</th>{factOn && <th>Factura</th>}</tr></thead><tbody>
-        {movs.map((x, i) => <tr key={i}><td className="mono">{hhmm(x.h)}</td><td>{x.txt}{x.t && <button className="btn sm ghost" style={{ marginLeft: 6 }} title="Imprimir ticket" onClick={() => imprimirTicket(x.t!.id).catch((e) => avisar(e instanceof Error ? e.message : String(e)))}>🧾 Ticket</button>}</td><td className="muted">{x.med}</td><td className="r mono" style={x.m < 0 ? { color: 'var(--crit)' } : undefined}>{plata(x.m)}</td>
+        {movs.map((x, i) => <tr key={i}><td className="mono">{hhmm(x.h)}</td><td>{x.txt}{x.t && <button className="btn sm ghost" style={{ marginLeft: 6 }} title="Imprimir ticket" onClick={() => imprimirTicket(x.t!.id).catch((e) => avisar(e instanceof Error ? e.message : String(e)))}>🧾 Ticket</button>}
+          {x.g && !cerrada && <button className="btn sm ghost danger" style={{ marginLeft: 6 }} title="Borrar este gasto (si se cargó por error)"
+            onClick={async () => { if (window.confirm(`¿Borrar el gasto «${x.g!.concepto}» de ${plata(x.g!.monto)}? La plata vuelve a contar en la caja.`) && await correr(() => rpc('borrar_gasto', { p_gasto: x.g!.id }), 'Gasto borrado')) recargar() }}>Borrar</button>}</td><td className="muted">{x.med}</td><td className="r mono" style={x.m < 0 ? { color: 'var(--crit)' } : undefined}>{plata(x.m)}</td>
           {factOn && <td>{x.t && Number(x.t.total) > 0 && <EstadoFacturaTicket fs={facturasDe(x.t.id)} sinFactura={x.t.sin_factura} onFacturar={() => setVentana({ facturar: x.t! })}
             onSinFactura={() => correr(async () => { await rpc('ticket_sin_factura', { p_ticket: x.t!.id, p_valor: true }); recargar() }, 'Marcada sin factura')}
             onAnular={(f) => setNc(f)} />}</td>}</tr>)}
