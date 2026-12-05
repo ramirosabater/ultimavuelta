@@ -483,3 +483,14 @@ tr.clic:hover td { background: var(--sunk); }
   .qrx-hojas.t1 .qrx-logo { width: 30mm; height: 30mm; }
 }
 .pub-solo-ver { text-align: center; font-size: 14px; color: #f3e6cf; opacity: .85; margin: 8px 16px 40px; }
+
+/* QR impresos en la tiquetera de 80 mm: uno debajo del otro, el QR entero con su margen blanco */
+@media print {
+  .tiquetera { display: block !important; width: 72mm; margin: 0 auto; }
+  .tiquetera .qr-hoja { width: 72mm; min-height: 0 !important; border: 0; border-bottom: 1px dashed #000; border-radius: 0; padding: 3mm 0 6mm; margin: 0 0 3mm; gap: 2mm; break-inside: avoid; page-break-inside: avoid; }
+  .tiquetera .qr-hoja img:not(.qr-logo):not(.qrx-logo) { width: 56mm !important; height: 56mm !important; }
+  .tiquetera .qr-logo, .tiquetera .qrx-logo { width: 16mm !important; height: 16mm !important; }
+  .tiquetera .qr-local { font-size: 13pt !important; }
+  .tiquetera .qr-mesa { font-size: 20pt !important; line-height: 1.05; }
+  .tiquetera .qr-txt { font-size: 10pt !important; max-width: 68mm; white-space: normal; overflow-wrap: anywhere; }
+}

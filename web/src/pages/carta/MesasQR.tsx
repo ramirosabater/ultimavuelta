@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ElegirImpresora, EstiloTiquetera, useImpresora } from '../../lib/impresion'
 import QRCode from 'qrcode'
 import { leerParametros, rpc, tabla, useConsulta } from '../../lib/datos'
 import { supabase } from '../../lib/supabase'
@@ -13,7 +14,7 @@ export const linkMesa = (token: string) => `${window.location.origin}/m/${token}
 
 function QR({ texto, tam = 180 }: { texto: string; tam?: number }) {
   const [src, setSrc] = useState('')
-  useEffect(() => { QRCode.toDataURL(texto, { width: tam * 2, margin: 1, errorCorrectionLevel: 'M' }).then(setSrc).catch(() => setSrc('')) }, [texto, tam])
+  useEffect(() => { QRCode.toDataURL(texto, { width: Math.max(tam * 2, 600), margin: 2, errorCorrectionLevel: 'M' }).then(setSrc).catch(() => setSrc('')) }, [texto, tam])
   return src ? <img src={src} width={tam} height={tam} alt={`QR ${texto}`} /> : <div style={{ width: tam, height: tam }} />
 }
 
@@ -23,6 +24,7 @@ export default function MesasQR() {
     return { mesas, local: p.nombre_local || NOMBRE }
   })
   const [ventana, setVentana] = useState<Mesa | null | 'nueva'>(null)
+  const [impresora, setImpresora] = useImpresora()
   const [elegidas, setElegidas] = useState<number[]>([])
   const { correr } = useAccion()
   if (d.error) return <div className="aviso bad">{d.error}</div>
@@ -35,6 +37,7 @@ export default function MesasQR() {
   return <>
     <div className="no-imprimir">
       <Cabeza etiqueta="Carta y QR" titulo="Mesas y QR">
+        <ElegirImpresora modo={impresora} onCambio={setImpresora} />
         <button className="btn" onClick={() => window.print()} data-ayuda="imprimir-qr">Imprimir {elegidas.length ? `${elegidas.length} QR` : 'todos los QR'}</button>
         <Link className="btn" to="/carta/qr?tipo=carta">📖 QR de la carta (sin mesa)</Link>
         <Link className="btn" to="/carta/qr">＋ Otros QR</Link>
@@ -63,7 +66,8 @@ export default function MesasQR() {
         </div> })}
       </div>
     </div>
-    <div className="solo-imprimir qr-hojas">
+    {impresora === 'tiquetera' && <EstiloTiquetera />}
+    <div className={`solo-imprimir qr-hojas${impresora === 'tiquetera' ? ' tiquetera' : ''}`}>
       {imprimir.map((m) => <div className="qr-hoja" key={m.id}>
         <img className="qr-logo" src={LOGO} alt="" width={120} height={120} />
         <div className="qr-local">{local}</div>

@@ -4,6 +4,7 @@ import { leerParametros, useConsulta } from '../../lib/datos'
 import { SubNavCarta } from './Carta'
 import { Cabeza } from '../../components/ui'
 import { LOGO, NOMBRE } from '../../lib/marca'
+import { ElegirImpresora, EstiloTiquetera, useImpresora } from '../../lib/impresion'
 
 /** Carta y QR → Otros QR: un QR para lo que sea (WiFi, reservas, Instagram, WhatsApp, un link o un texto), listo para imprimir */
 
@@ -44,7 +45,7 @@ function QRImg({ texto, tam, id }: { texto: string; tam: number; id?: string }) 
   const [src, setSrc] = useState('')
   useEffect(() => {
     if (!texto) { setSrc(''); return }
-    QRCode.toDataURL(texto, { width: 1024, margin: 1, errorCorrectionLevel: 'M' }).then(setSrc).catch(() => setSrc(''))
+    QRCode.toDataURL(texto, { width: 1024, margin: 2, errorCorrectionLevel: 'M' }).then(setSrc).catch(() => setSrc(''))
   }, [texto])
   return src ? <img id={id} src={src} width={tam} height={tam} alt="Código QR" style={{ width: tam, height: tam }} /> : <div className="qrx-vacio" style={{ width: tam, height: tam }}>Completá los datos</div>
 }
@@ -58,6 +59,7 @@ export default function QRs() {
   const [debajo, setDebajo] = useState<string | null>(null)
   const [tam, setTam] = useState<1 | 2 | 4 | 8>(4)
   const [hojas, setHojas] = useState(1)
+  const [impresora, setImpresora] = useImpresora()
   // El WhatsApp del local, si está cargado en Configuración
   useEffect(() => { const w = p.datos?.reservas_telefono; if (w) setF((x) => x.numero ? x : { ...x, numero: w }) }, [p.datos])
 
@@ -67,7 +69,7 @@ export default function QRs() {
   const campo = (k: string, etiqueta: string, ph = '', extra: Partial<React.InputHTMLAttributes<HTMLInputElement>> = {}) =>
     <label className="campo">{etiqueta}<input id={`qrx-${k}`} value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...extra} /></label>
   const cambiarTipo = (t: Tipo) => { setTipo(t); setTitulo(null); setDebajo(null) }
-  const copias = Array.from({ length: tam * Math.max(1, Math.min(20, hojas)) })
+  const copias = Array.from({ length: (impresora === 'tiquetera' ? 1 : tam) * Math.max(1, Math.min(20, hojas)) })
 
   function descargar() {
     const img = document.getElementById('qrx-img') as HTMLImageElement | null
@@ -98,10 +100,11 @@ export default function QRs() {
             <label className="campo">Título (grande)<input id="qrx-titulo" value={tit} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej.: WiFi" /></label>
             <label className="campo">Texto de abajo<input id="qrx-debajo" value={deb} onChange={(e) => setDebajo(e.target.value)} placeholder="Opcional" /></label>
           </div>
-          <div className="campo">Tamaño
+          <div className="campo">Dónde lo imprimís<ElegirImpresora modo={impresora} onCambio={setImpresora} /></div>
+          {impresora === 'a4' && <div className="campo">Tamaño
             <div className="opts" id="qrx-tam">{TAMANOS.map((t) => <button key={t.v} type="button" className="opt" aria-pressed={tam === t.v} onClick={() => setTam(t.v)}>{t.t}<small className="muted" style={{ display: 'block', fontWeight: 400 }}>{t.d}</small></button>)}</div>
-          </div>
-          <label className="campo" style={{ maxWidth: 200 }}>Cuántas hojas<input id="qrx-hojas" type="number" min={1} max={20} value={hojas} onChange={(e) => setHojas(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>
+          </div>}
+          <label className="campo" style={{ maxWidth: 200 }}>{impresora === 'tiquetera' ? 'Cuántos' : 'Cuántas hojas'}<input id="qrx-hojas" type="number" min={1} max={20} value={hojas} onChange={(e) => setHojas(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>Salen {copias.length} {copias.length === 1 ? 'QR' : 'QR iguales'}. Antes de imprimir, probalo con el celu en la vista previa.</p>
         </section>
         <section className="qrx-previa">
@@ -115,9 +118,10 @@ export default function QRs() {
         </section>
       </div>
     </div>
-    {txt && <div className={`solo-imprimir qrx-hojas t${tam}`}>
+    {txt && impresora === 'tiquetera' && <EstiloTiquetera />}
+    {txt && <div className={`solo-imprimir qrx-hojas ${impresora === 'tiquetera' ? 'tiquetera' : `t${tam}`}`}>
       {copias.map((_, k) => <div className="qr-hoja" key={k}>
-        {tam <= 4 && <img src={LOGO} alt="" className="qrx-logo" />}
+        {(tam <= 4 || impresora === 'tiquetera') && <img src={LOGO} alt="" className="qrx-logo" />}
         <div className="qr-local">{local}</div>
         {tit && <div className="qr-mesa">{tit}</div>}
         <QRImg texto={txt} tam={tam === 1 ? 420 : tam === 2 ? 300 : tam === 4 ? 210 : 130} />
