@@ -9,6 +9,7 @@ import '../carta-qr.css'
 interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null }
 interface CartaQR {
   local: string; bajada: string; mesa: number | null; solo_ver?: boolean; nombre_cuenta?: string | null
+  pedidos_qr?: boolean   // false: pedidos por QR en pausa (se toman en la mesa)
   categorias: { nombre: string; productos: Prod[] }[]
   pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number }[] }[]
   llamado: boolean; cuenta?: boolean
@@ -152,7 +153,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const activos = c.pedidos.filter((p) => p.estado !== 'entregado')
 
   const ver = soloVer || !!c.solo_ver
-  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado) return null
+  const pedible = c.pedidos_qr !== false
+  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado || !pedible) return null
     return n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
       : <button className={`pub-add${chico ? ' chico' : ''}`} aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button> }
 
@@ -161,6 +163,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     {activos.length > 0 && <section className="pub-pedidos">{activos.map((p) => <div key={p.id} className={`pub-ped ${p.estado}`}>
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
+    {!pedible && <div className="pub-pausa" id="pub-pausa"><b>🙋 Ahora los pedidos se toman en la mesa</b><span>{ver ? 'Mirá la carta tranquilo y cuando estés listo llamá a la moza.' : 'Mirá la carta y tocá «Llamar a la moza»: te atiende enseguida.'}</span></div>}
     <Solapas nombres={nombresCat} />
     {c.categorias.map((k, i) => <section key={k.nombre} id={`cat-${i}`} className="pub-sec"><h2>{k.nombre}</h2>
       {FIRMA[k.nombre] && <span className="mv-sec-firma">{FIRMA[k.nombre]}</span>}
@@ -180,10 +183,10 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     </section>)}
     <p className="mv-lema">Que la noche nos encuentre dando vueltas…</p>
     <footer className="pub-fin"><div className="label">En pista</div><Grilla /></footer>
-    {ver ? <><div style={{ height: 110 }} />{cuantos > 0 && <div className="pub-pie"><button className="btn pri grow" id="pub-ver-pedido" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button></div>}</> : <><div style={{ height: 110 }} />
+    {ver ? <><div style={{ height: 110 }} />{cuantos > 0 && pedible && <div className="pub-pie"><button className="btn pri grow" id="pub-ver-pedido" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button></div>}</> : <><div style={{ height: 110 }} />
     <div className="pub-pie">
-      <button className="btn" onClick={() => llamar()} disabled={c.llamado}>{c.llamado ? 'El mozo ya viene' : 'Llamar al mozo'}</button>
-      {cuantos > 0 ? <button className="btn pri grow" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button>
+      <button className="btn" onClick={() => llamar()} disabled={c.llamado}>{c.llamado ? (pedible ? 'El mozo ya viene' : 'La moza ya viene') : (pedible ? 'Llamar al mozo' : 'Llamar a la moza')}</button>
+      {cuantos > 0 && pedible ? <button className="btn pri grow" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button>
         : c.pedidos.some((p) => p.confirmado) && <button className="btn grow" onClick={() => llamar('cuenta')} disabled={c.cuenta}>{c.cuenta ? 'Ya te traen la cuenta' : 'Pedir la cuenta'}</button>}
     </div></>}
     {msj && <div className="toast" role="status">{msj}</div>}

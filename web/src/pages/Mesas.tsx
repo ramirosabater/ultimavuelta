@@ -157,7 +157,8 @@ export default function Mesas() {
   }
 
   return <>
-    <Cabeza etiqueta="Salón" titulo="Mesas"><Pill tono="acc">{ocupadas} de {fijas.length} mesas ocupadas</Pill></Cabeza>
+    <Cabeza etiqueta="Salón" titulo="Mesas"><Pill tono="acc">{ocupadas} de {fijas.length} mesas ocupadas</Pill>
+      <PedidosQR /></Cabeza>
 
     {(llamados.length > 0 || qr.length > 0 || listos.length > 0) && <div className="alerts" data-ayuda="avisos">
       {llamados.map((l) => <div key={`l${l.mesa_id}`} className="alert call">
@@ -335,4 +336,19 @@ function CambiarComensales({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar: 
     }}>Guardar</button></>}>
     <label className="campo">¿Cuántos son?<input id="cc-comensales" type="number" min={1} inputMode="numeric" value={com} onChange={(e) => setCom(e.target.value)} autoFocus /></label>
   </Modal>
+}
+
+/** Prende o pausa los pedidos por QR (con el local lleno los toma la moza en la mesa; la carta y "llamar a la moza" siguen andando) */
+function PedidosQR() {
+  const q = useConsulta(async () => (await tabla<{ valor: string }[]>(supabase.from('parametros').select('valor').eq('clave', 'qr_pedidos')))[0]?.valor !== 'no')
+  useEnVivo(['parametros'], q.recargar, 30)
+  const { correr, ocupado } = useAccion()
+  if (q.datos == null) return null
+  const activo = q.datos
+  return <button className={`btn qr-pedidos ${activo ? '' : 'pausado'}`} id="m-qr-pedidos" disabled={ocupado}
+    title={activo ? 'Los clientes pueden pedir desde el QR. Tocá para pausarlo (siguen viendo la carta y pueden llamar a la moza).' : 'Los pedidos por QR están en pausa. Tocá para volver a habilitarlos.'}
+    onClick={async () => {
+      if (activo && !window.confirm('¿Pausar los pedidos por QR?\n\nLos clientes siguen viendo la carta con precios y pueden llamar a la moza y pedir la cuenta, pero no pueden mandar pedidos.')) return
+      if (await correr(() => rpc('cambiar_qr_pedidos', { p_activo: !activo }), activo ? 'Pedidos por QR en pausa: se toman en la mesa' : 'Pedidos por QR habilitados')) q.recargar()
+    }}>{activo ? '📱 Pedidos por QR: SÍ' : '⏸️ Pedidos por QR: EN PAUSA'}</button>
 }
