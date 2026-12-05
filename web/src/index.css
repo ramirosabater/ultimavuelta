@@ -249,6 +249,8 @@ label.btn.disabled { opacity: .45; pointer-events: none; }
 .cobro-ok b { font-size: 18px; }
 .cobro-tilde { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 24px; font-weight: 800; }
 .cobro-bloque { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 10px; }
+.parte-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 2px dashed var(--acc, #c0392b); border-radius: 12px; background: var(--card, transparent); }
+.pago-lineas { display: flex; flex-direction: column; gap: 2px; margin-top: -4px; font-size: 14px; } .pago-lineas div { display: flex; justify-content: space-between; } .pago-lineas div:last-child { font-size: 16px; }
 .opt:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Mesas: en qué paso del circuito está cada una */

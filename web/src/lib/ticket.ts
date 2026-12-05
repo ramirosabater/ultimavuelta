@@ -17,8 +17,8 @@ export function htmlTicket({ t, pagos, local, bajada }: DatosTicket) {
   const h = new Date(t.hora)
   const cuando = `${h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
   const mesa = t.mesa_nombre ?? (t.mesa_numero ? `Mesa ${t.mesa_numero}` : '')
-  const desc = Number(t.descuento_pct) || 0, prop = Number(t.propina) || 0
-  const filas = [...items.values()].map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}</td><td class="r">${Number(i.precio) ? plata(i.cantidad * i.precio) : 'invita la casa'}</td></tr>`).join('')
+  const desc = Number(t.descuento_pct) || 0, prop = Number(t.propina) || 0, aCuenta = Number(t.a_cuenta) || 0
+  const filas = t.es_parcial ? `<tr><td>Pago a cuenta${t.parcial_quien ? ` (${esc(t.parcial_quien)})` : ''}</td><td class="r">${plata(t.total)}</td></tr>` : [...items.values()].map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}</td><td class="r">${Number(i.precio) ? plata(i.cantidad * i.precio) : 'invita la casa'}</td></tr>`).join('')
   const medios = pagos.length > 1 ? pagos.map((p) => `<tr><td>${esc(p.medio)}</td><td class="r">${plata(p.monto)}</td></tr>`).join('') : `<tr><td>Pago</td><td class="r">${esc(pagos[0]?.medio ?? t.medio)}</td></tr>`
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ticket ${t.id}</title>
 <style>
@@ -36,7 +36,7 @@ export function htmlTicket({ t, pagos, local, bajada }: DatosTicket) {
 <h1>${esc(local)}</h1>${bajada ? `<div class="c m">${esc(bajada)}</div>` : ''}
 <hr><table><tr><td class="nw">N° ${t.id}</td><td class="r">${cuando}</td></tr></table>${mesa ? `<div>${esc(mesa)}${t.comensales ? ` · ${t.comensales} pers.` : ''}</div>` : ''}${t.mozo_nombre ? `<div class="m">Atendió ${esc(t.mozo_nombre)}</div>` : ''}
 <hr><table>${filas}</table><hr>
-<table>${desc ? `<tr><td>Subtotal</td><td class="r">${plata(t.subtotal)}</td></tr><tr><td>Descuento ${desc} %</td><td class="r">−${plata(Number(t.subtotal) - Number(t.total))}</td></tr>` : ''}
+<table>${desc || aCuenta ? `<tr><td>Subtotal</td><td class="r">${plata(t.subtotal)}</td></tr>` : ''}${desc ? `<tr><td>Descuento ${desc} %</td><td class="r">−${plata(Number(t.subtotal) - Number(t.total) - aCuenta)}</td></tr>` : ''}${aCuenta ? `<tr><td>Pagado antes a cuenta</td><td class="r">−${plata(aCuenta)}</td></tr>` : ''}
 <tr class="tot"><td>TOTAL</td><td class="r">${plata(t.total)}</td></tr>
 ${prop ? `<tr><td>Propina</td><td class="r">${plata(prop)}</td></tr><tr><td><b>Pagado</b></td><td class="r"><b>${plata(Number(t.total) + prop)}</b></td></tr>` : ''}
 ${medios}</table>
@@ -61,19 +61,22 @@ export interface DatosCuenta {
   local: string; mesa: string; comensales?: number | null
   items: { nombre: string; cantidad: number; precio: number; cortesia?: boolean }[]
   descuentoPct?: number
+  pagado?: number   // ya pagado a cuenta
 }
-export function htmlCuenta({ local, mesa, comensales, items, descuentoPct }: DatosCuenta) {
+export function htmlCuenta({ local, mesa, comensales, items, descuentoPct, pagado: pagadoAntes }: DatosCuenta) {
   const g = new Map<string, { nombre: string; cantidad: number; precio: number }>()
   for (const i of items) { const precio = i.cortesia ? 0 : Number(i.precio); const k = `${i.nombre}|${precio}`; const x = g.get(k); if (x) x.cantidad += i.cantidad; else g.set(k, { nombre: i.nombre, cantidad: i.cantidad, precio }) }
   const lista = [...g.values()]
   const sub = lista.reduce((s, i) => s + i.cantidad * i.precio, 0)
   const d = Math.min(100, Math.max(0, Number(descuentoPct) || 0))
-  const total = Math.round(sub * (1 - d / 100) * 100) / 100
+  const consumo = Math.round(sub * (1 - d / 100) * 100) / 100
+  const pagado = Number(pagadoAntes) || 0
+  const total = Math.max(0, consumo - pagado)
   const h = new Date()
   const cuando = `${h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
   const filas = lista.map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.cantidad > 1 && i.precio ? `<div class="m">${i.cantidad} × ${plata(i.precio)}</div>` : ''}</td><td class="r">${i.precio ? plata(i.cantidad * i.precio) : 'invita la casa'}</td></tr>`).join('')
   const sug = [10, 15].map((p) => `<tr class="m"><td>Con ${p} % de propina</td><td class="r">${plata(Math.round(total * (1 + p / 100) / 100) * 100)}</td></tr>`).join('')
-  const porCabeza = comensales && comensales > 1 ? `<tr class="m"><td>Entre ${comensales}, c/u</td><td class="r">${plata(Math.ceil(total / comensales / 10) * 10)}</td></tr>` : ''
+  const porCabeza = comensales && comensales > 1 && !pagado ? `<tr class="m"><td>Entre ${comensales}, c/u</td><td class="r">${plata(Math.ceil(total / comensales / 10) * 10)}</td></tr>` : ''
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuenta ${esc(mesa)}</title>
 <style>
   @page { margin: 2mm 3mm }
@@ -90,8 +93,9 @@ export function htmlCuenta({ local, mesa, comensales, items, descuentoPct }: Dat
 <h1>${esc(local)}</h1><h2>CUENTA</h2>
 <hr><table><tr><td class="nw"><b>${esc(mesa)}</b>${comensales ? ` · ${comensales} pers.` : ''}</td><td class="r">${cuando}</td></tr></table>
 <hr><table>${filas}</table><hr>
-<table>${d ? `<tr><td>Subtotal</td><td class="r">${plata(sub)}</td></tr><tr><td>Descuento ${d} %</td><td class="r">−${plata(sub - total)}</td></tr>` : ''}
-<tr class="tot"><td>TOTAL</td><td class="r">${plata(total)}</td></tr>${porCabeza}</table>
+<table>${d ? `<tr><td>Subtotal</td><td class="r">${plata(sub)}</td></tr><tr><td>Descuento ${d} %</td><td class="r">−${plata(sub - consumo)}</td></tr>` : ''}
+${pagado ? `<tr><td>Total consumido</td><td class="r">${plata(consumo)}</td></tr><tr><td>Ya pagado a cuenta</td><td class="r">−${plata(pagado)}</td></tr>` : ''}
+<tr class="tot"><td>${pagado ? 'FALTA PAGAR' : 'TOTAL'}</td><td class="r">${plata(total)}</td></tr>${porCabeza}</table>
 <hr><div class="m">Propina (no incluida):</div><table>${sug}</table>
 <hr><div class="c m">No válido como factura · Si necesitás factura, pedila al pagar</div><div class="c">¡Gracias por venir!</div>
 </body></html>`

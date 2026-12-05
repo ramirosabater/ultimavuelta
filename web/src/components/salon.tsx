@@ -105,7 +105,7 @@ export function CargarPedido({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar
 interface Pago { medio: string; monto: string }
 
 /** Cobrar una mesa: medio (o medios) de pago, descuento, propina y cuánto paga cada uno */
-export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: ItemVista[]; onCerrar: () => void; onListo: () => void }) {
+export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parteInicial }: { mesa: Mesa; items: ItemVista[]; onCerrar: () => void; onListo: () => void; onParcial?: () => void; parte?: boolean }) {
   const medios = useConsulta(() => tabla<MedioPago[]>(supabase.from('medios_pago').select('*').eq('activo', true).order('orden')))
   const destino = useConsulta(() => rpc<string>('jornada_caja'))
   const fac = useConsulta(() => rpc<EstadoFacturacion | null>('facturacion_estado').catch(() => null))
@@ -114,13 +114,15 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
   const [conFactura, setConFactura] = useState<boolean | null>(null)
   const [receptor, setReceptor] = useState<Receptor>({})
   // Después de cobrar: el ticket y cómo salió la factura
-  const [cobrado, setCobrado] = useState<{ id: number; total: number } | null>(null)
+  const [cobrado, setCobrado] = useState<{ id: number; total: number; falta?: number } | null>(null)
   const [factura, setFactura] = useState<Factura | null>(null)
   const [errFactura, setErrFactura] = useState('')
   const [facturando, setFacturando] = useState(false)
   const [medio, setMedio] = useState('')
   const [desc, setDesc] = useState('0')
-  const [modo, setModo] = useState<'junto' | 'iguales' | 'cada'>('junto')
+  const [modo, setModo] = useState<'junto' | 'iguales' | 'cada' | 'parte'>(parteInicial ? 'parte' : 'junto')
+  const [montoParte, setMontoParte] = useState('')
+  const [quien, setQuien] = useState('')
   const [partesDiv, setPartesDiv] = useState<Parte[] | null>(null)
   const [partesCobradas, setPartesCobradas] = useState<Parte[] | null>(null)
   const [errPartes, setErrPartes] = useState('')
@@ -145,14 +147,20 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
   const sub = agrupados.reduce((s, i) => s + i.cantidad * i.precio, 0)
   const d = Math.min(100, Math.max(0, Number(desc) || 0))
   const genteInicial = Math.min(12, Math.max(2, mesa.comensales ?? 2))
-  const total = Math.round(sub * (1 - d / 100) * 100) / 100
+  // Lo que ya pagaron a cuenta (pagos parciales) se descuenta; en "Paga una parte" se cobra solo el monto que deja
+  const pagado = Number(mesa.pagado) || 0
+  const parte = modo === 'parte'
+  const faltaMesa = Math.round((sub - pagado) * 100) / 100
+  const nParte = Math.round((Number(montoParte) || 0) * 100) / 100
+  const parteOk = nParte > 0 && nParte < faltaMesa
+  const total = parte ? Math.max(0, nParte) : Math.round(sub * (1 - d / 100) * 100) / 100 - pagado
   const prop = Math.max(0, Math.round(Number(propina) || 0))
   const aCobrar = total + prop
-  const lista = medios.datos ?? []
+  const lista = (medios.datos ?? []).filter((m) => !parte || m.nombre !== CC)
   const elegido = medio || lista[0]?.nombre || ''
   const sumaPagos = (pagos ?? []).reduce((s, p) => s + (Number(p.monto) || 0), 0)
   const falta = pagos ? Math.round((aCobrar - sumaPagos) * 100) / 100 : 0
-  const dividida = modo !== 'junto'
+  const dividida = modo === 'iguales' || modo === 'cada'
   const pagosOk = dividida ? !!partesDiv?.length : !pagos || (Math.abs(falta) < 1 && pagos.every((p) => p.medio && Number(p.monto) >= 0))
   // Lo que va a cuenta corriente (hay que elegir el cliente)
   const montoCC = Math.round((dividida ? (partesDiv ?? []).filter((p) => p.medio === CC).reduce((x, p) => x + p.monto, 0)
@@ -173,9 +181,11 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
     setFacturando(true); setErrFactura('')
     try { setFactura(await facturarTicket(t.id, receptor)) } catch (e) { setErrFactura(e instanceof Error ? e.message : String(e)) } finally { setFacturando(false) }
   }
-  if (cobrado) return <Modal titulo={`${etiquetaMesa(mesa)} cobrada · ${plata(cobrado.total)}`} onCerrar={onListo}
-    pie={<><span className="grow" /><button className="btn" id="c-listo" onClick={onListo}>Listo</button></>}>
-    <div className="cobro-ok"><span className="cobro-tilde">✓</span><b>Cobro registrado</b><span className="muted">Ticket N° {cobrado.id}</span></div>
+  const cerrarCobrado = cobrado?.falta != null ? (onParcial ?? onListo) : onListo
+  if (cobrado) return <Modal titulo={cobrado.falta != null ? `Pago parcial · ${plata(cobrado.total)}` : `${etiquetaMesa(mesa)} cobrada · ${plata(cobrado.total)}`} onCerrar={cerrarCobrado}
+    pie={<><span className="grow" /><button className="btn" id="c-listo" onClick={cerrarCobrado}>Listo</button></>}>
+    <div className="cobro-ok"><span className="cobro-tilde">✓</span><b>{cobrado.falta != null ? 'Pago parcial registrado' : 'Cobro registrado'}</b><span className="muted">Ticket N° {cobrado.id}</span></div>
+    {cobrado.falta != null && <div className="aviso" id="c-falta">{etiquetaMesa(mesa)} sigue abierta: falta pagar <b>{plata(cobrado.falta)}</b>.</div>}
     <div className="cobro-bloque">
       <div className="label">Ticket</div>
       <button className="btn pri" id="c-ticket" onClick={() => imprimirTicket(cobrado.id).catch((e) => setErrFactura(e instanceof Error ? e.message : String(e)))}>🧾 Imprimir ticket</button>
@@ -195,14 +205,24 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
     </div>
   </Modal>
   return <Modal titulo={`Cobrar · ${etiquetaMesa(mesa)}`} onCerrar={onCerrar} ancho={modo === 'cada' ? 660 : undefined}
-    pie={<><div className="grow"><div className="label">Total a cobrar</div><div className="mono" style={{ fontWeight: 600, fontSize: 22 }}>{plata(aCobrar)}</div>
+    pie={<><div className="grow"><div className="label">{parte ? 'Paga ahora' : 'Total a cobrar'}</div><div className="mono" style={{ fontWeight: 600, fontSize: 22 }}>{plata(aCobrar)}</div>
       {prop > 0 && <small className="muted">{plata(total)} + {plata(prop)} de propina</small>}</div>
-      <button className="btn" id="c-cuenta" title="La cuenta para llevar a la mesa (no es factura)" onClick={() => { try { imprimirCuenta({ local: NOMBRE, mesa: etiquetaMesa(mesa), comensales: mesa.comensales, items: agrupados, descuentoPct: d }) } catch (e) { avisar(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir cuenta</button>
-      <button className="btn pri" disabled={ocupado || !elegido || faltaDoc || !pagosOk || (montoCC > 0 && !cliente)} onClick={async () => {
-        let t: { id: number; total: number } | null = null
+      <button className="btn" id="c-cuenta" title="La cuenta para llevar a la mesa (no es factura)" onClick={() => { try { imprimirCuenta({ local: NOMBRE, mesa: etiquetaMesa(mesa), comensales: mesa.comensales, items: agrupados, descuentoPct: d, pagado }) } catch (e) { avisar(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir cuenta</button>
+      <button className="btn pri" id="c-confirmar" disabled={ocupado || !elegido || faltaDoc || !pagosOk || (montoCC > 0 && !cliente) || (parte && !parteOk)} onClick={async () => {
+        let t: { id: number; total: number; falta?: number } | null = null
         const lp = dividida ? (partesDiv ?? []).map((p) => ({ medio: p.medio, monto: p.monto })) : pagos ? pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ medio: p.medio, monto: Number(p.monto) })) : null
         const args = { p_mesa: mesa.id, p_medio: lp?.[0]?.medio ?? elegido, p_descuento: d, p_propina: prop, p_pagos: lp }
         const como = dividida ? `dividida entre ${partesDiv!.length}` : lp ? [...new Set(lp.map((p) => p.medio))].join(' + ') : elegido
+        if (parte) {
+          if (!(await correr(async () => {
+            t = await rpc<{ id: number; total: number; falta: number }>('pago_parcial', { p_mesa: mesa.id, p_monto: nParte, p_medio: lp?.[0]?.medio ?? elegido, p_pagos: lp, p_propina: prop, p_quien: quien.trim() || null })
+          }, `Pago parcial de ${plata(nParte)}${quien.trim() ? ` (${quien.trim()})` : ''} · ${como}`))) return
+          if (facturable && !facturar && t) await rpc('ticket_sin_factura', { p_ticket: (t as { id: number }).id, p_valor: true }).catch(() => {})
+          if (!t) return
+          setCobrado(t)
+          if (facturar) pedirFactura(t)
+          return
+        }
         if (!(await correr(async () => {
           if (montoCC > 0) { const r = await rpc<{ id: number; total: number; cliente: string; saldo: number; a_cuenta: number }>('cobrar_a_cuenta', { p_mesa: args.p_mesa, p_cliente: cliente, p_descuento: args.p_descuento, p_propina: args.p_propina, p_pagos: args.p_pagos }); t = r; setACuenta(r) }
           else t = await rpc<{ id: number; total: number }>('cobrar_mesa', args)
@@ -212,11 +232,13 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
         if (dividida) setPartesCobradas(partesDiv)
         setCobrado(t)
         if (facturar && Number((t as { total: number }).total) > 0) pedirFactura(t)
-      }}>{facturar ? 'Cobrar y facturar' : 'Confirmar cobro'}</button></>}>
+      }}>{parte ? (facturar ? 'Cobrar parte y facturar' : 'Cobrar esta parte') : facturar ? 'Cobrar y facturar' : 'Confirmar cobro'}</button></>}>
     {destino.datos && destino.datos !== jornada() && <div className="notice">La caja de hoy ya está cerrada: este cobro va a la jornada del <b>{fecha(destino.datos)}</b>.</div>}
     <Items items={agrupados} />
     <div className="total-row" style={{ borderTopWidth: 1 }}><span className="label">Subtotal</span><span className="num" style={{ fontSize: 16 }}>{plata(sub)}</span></div>
-    <label className="campo">Descuento %<input id="c-desc" type="number" min={0} max={100} inputMode="numeric" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+    {pagado > 0 && <div className="pago-lineas" id="c-pagado"><div><span>Ya pagaron a cuenta</span><b className="mono">−{plata(pagado)}</b></div>
+      <div><span>Falta pagar</span><b className="mono">{plata(faltaMesa)}</b></div></div>}
+    {!parte && <label className="campo">Descuento %<input id="c-desc" type="number" min={0} max={100} inputMode="numeric" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>}
     <div className="campo">Propina (opcional)
       <div className="fila" style={{ flexWrap: 'nowrap' }}>
         <input id="c-propina" type="number" min={0} inputMode="numeric" placeholder="$ 0" value={propina} onChange={(e) => setPropina(e.target.value)} />
@@ -228,8 +250,20 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
       <div className="opts" id="c-modo">
         <button className="opt" aria-pressed={modo === 'junto'} onClick={() => setModo('junto')}>Todo junto</button>
         <button className="opt" aria-pressed={modo === 'iguales'} onClick={() => { setModo('iguales'); setPagos(null) }}>Partes iguales</button>
-        <button className="opt" aria-pressed={modo === 'cada'} onClick={() => { setModo('cada'); setPagos(null) }}>Cada uno lo suyo</button>
+        {pagado <= 0 && <button className="opt" aria-pressed={modo === 'cada'} onClick={() => { setModo('cada'); setPagos(null) }}>Cada uno lo suyo</button>}
+        <button className="opt" id="c-modo-parte" aria-pressed={parte} onClick={() => { setModo('parte'); setPagos(null); setDesc('0'); if (medio === CC) setMedio('') }}>Paga una parte</button>
       </div></div>
+    {parte && <div className="parte-box" id="c-parte-box">
+      <small className="muted">Alguien se va antes y deja una plata: se cobra eso (con su ticket y su factura si corresponde) y la mesa sigue abierta con lo que falta.</small>
+      <div className="two">
+        <label className="campo">¿Cuánto paga?<input id="c-parte" type="number" min={0} inputMode="numeric" placeholder="$" value={montoParte} onChange={(e) => setMontoParte(e.target.value)} autoFocus /></label>
+        <label className="campo">¿Quién? (opcional)<input id="c-quien" maxLength={30} placeholder="Ej.: Pedro" value={quien} onChange={(e) => setQuien(e.target.value)} /></label>
+      </div>
+      {(mesa.comensales ?? 0) >= 2 && <div className="fila">{[mesa.comensales!, ...(mesa.comensales! > 2 ? [2] : [])].map((n) =>
+        <button key={n} type="button" className="btn sm" onClick={() => setMontoParte(String(Math.round(faltaMesa / n / 100) * 100))}>{n === 2 && mesa.comensales !== 2 ? 'La mitad' : `1 de ${n}`} · {plata(Math.round(faltaMesa / n / 100) * 100)}</button>)}</div>}
+      {nParte > 0 && !parteOk && <small style={{ color: 'var(--crit, #b00)' }}>Tiene que ser menos de {plata(faltaMesa)} (lo que falta). Si pagan todo, elegí «Todo junto».</small>}
+      {parteOk && <small id="c-parte-queda">Después de esto falta pagar <b>{plata(faltaMesa - nParte)}</b>.</small>}
+    </div>}
     {modo === 'iguales' ? <PartesIguales aCobrar={aCobrar} inicial={genteInicial} medios={lista} onCambio={setPartesDiv} />
     : modo === 'cada' ? <CadaUno items={agrupados} aCobrar={aCobrar} inicial={genteInicial} medios={lista} onCambio={setPartesDiv} />
     : !pagos ? <div className="campo">Medio de pago<div className="opts" id="c-medios">{lista.map((m) =>
@@ -252,7 +286,7 @@ export function Cobrar({ mesa, items, onCerrar, onListo }: { mesa: Mesa; items: 
         </div>
       </div>}
     {montoCC > 0 && <ElegirCliente valor={cliente} onCambio={setCliente} aCargar={montoCC} />}
-    {d > 0 && <div className="muted">Descuento: −{plata(sub - total)}</div>}
+    {d > 0 && !parte && <div className="muted">Descuento: −{plata(sub - total - pagado)}</div>}
     <div className="campo" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
       <span>Factura ARCA {facturable && fac.datos!.ambiente === 'homologacion' && <span className="pill">modo prueba</span>}</span>
       <div className="opts" id="c-factura">

@@ -37,7 +37,7 @@ function etapa(m: Mesa, ps: Pedido[]): { n: number; txt: string; donde?: string 
   return { n: 1, txt: 'Sentados', donde: 'sin pedido todavía' }
 }
 
-type Ventana = null | 'cuenta' | { tipo: 'abrir' | 'pedido' | 'cobrar' | 'mover' | 'separar' | 'juntar' | 'comensales'; mesa: Mesa } | { tipo: 'item'; mesa: Mesa; item: PedidoItem; prep: boolean }
+type Ventana = null | 'cuenta' | { tipo: 'abrir' | 'pedido' | 'cobrar' | 'mover' | 'separar' | 'juntar' | 'comensales'; mesa: Mesa; parte?: boolean } | { tipo: 'item'; mesa: Mesa; item: PedidoItem; prep: boolean }
 
 export default function Mesas() {
   const { gestion } = useAuth()
@@ -98,7 +98,7 @@ export default function Mesas() {
   const PASO: Record<number, [string, InfoMesa['tono']]> = { 1: ['Sentados', undefined], 2: ['En cola', 'warn'], 3: ['Preparando', 'acc'], 4: ['¡Listo!', 'ok'], 5: ['Comiendo', undefined], 6: ['Cuenta', 'crit'] }
   const infoPlano = (m: Mesa): InfoMesa => {
     if (m.junta_con) return { estado: 'ocupada junta', junta: String(mesaDe(m.junta_con)?.numero ?? ''), detalle: `Mesa ${m.numero}: junta con la ${mesaDe(m.junta_con)?.numero}` }
-    const ps = deMesa(m.id), tot = totalMesa(m.id), e = etapa(m, ps), r = reservaDe(m)
+    const ps = deMesa(m.id), tot = totalMesa(m.id) - (Number(m.pagado) || 0), e = etapa(m, ps), r = reservaDe(m)
     const llama = llamados.some((l) => l.mesa_id === m.id)
     if (m.estado === 'libre' && !ps.length) return { estado: 'libre', reserva: r ? `${hora(r.hora)} ${r.nombre}` : undefined,
       detalle: r ? `Mesa ${m.numero}: libre, reservada ${hora(r.hora)} · ${r.nombre} (${r.personas})` : `Mesa ${m.numero}: libre` }
@@ -254,6 +254,7 @@ export default function Mesas() {
           </div>
         </div>)}
         {deMesa(mesa.id).length > 0 && <div className="total-row"><span className="label">Total mesa</span><span className="num">{plata(totalMesa(mesa.id))}</span></div>}
+        {Number(mesa.pagado) > 0 && <div id="m-pagado" className="aviso" style={{ marginTop: 6 }}>Ya pagaron a cuenta <b>{plata(Number(mesa.pagado))}</b> · falta <b>{plata(totalMesa(mesa.id) - Number(mesa.pagado))}</b></div>}
 
         <div className="actions">
           {mesa.estado === 'libre' ? <><button className="btn pri" onClick={() => setVentana({ tipo: 'abrir', mesa })}>Abrir mesa</button>
@@ -262,7 +263,8 @@ export default function Mesas() {
             <button className="btn pri" onClick={() => setVentana({ tipo: 'pedido', mesa })}>Agregar pedido</button>
             {mesa.estado !== 'cuenta' && <button className="btn" disabled={ocupado} onClick={() => accion(() => rpc('pedir_cuenta', { p_mesa: mesa.id }), `${etiquetaMesa(mesa)} pidió la cuenta`)}>Pidió la cuenta</button>}
             {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" onClick={() => setVentana({ tipo: 'cobrar', mesa })}>Cobrar</button>}
-            {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" id="m-cuenta" title="La cuenta para llevar a la mesa (no es factura)" onClick={() => { try { imprimirCuenta({ local: NOMBRE, mesa: etiquetaMesa(mesa), comensales: mesa.comensales, items: deMesa(mesa.id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? []) }) } catch (e) { avisar(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir cuenta</button>}
+            {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" id="m-parte" title="Alguien se va antes y deja una plata: la mesa sigue abierta con lo que falta" onClick={() => setVentana({ tipo: 'cobrar', mesa, parte: true })}>Paga una parte</button>}
+            {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn" id="m-cuenta" title="La cuenta para llevar a la mesa (no es factura)" onClick={() => { try { imprimirCuenta({ local: NOMBRE, mesa: etiquetaMesa(mesa), comensales: mesa.comensales, items: deMesa(mesa.id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? []), pagado: Number(mesa.pagado) || 0 }) } catch (e) { avisar(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir cuenta</button>}
             {deMesa(mesa.id).some((p) => p.confirmado) && <button className="btn ghost" onClick={() => setVentana({ tipo: 'separar', mesa })} data-ayuda="separar">Separar o pasar productos</button>}
             {!mesa.temporal && <button className="btn ghost" data-ayuda="juntar" onClick={() => setVentana({ tipo: 'juntar', mesa })}>Juntar con otras mesas</button>}
             {!mesa.temporal && <button className="btn ghost" onClick={() => setVentana({ tipo: 'mover', mesa })}>Pasar a otra mesa</button>}
@@ -280,7 +282,7 @@ export default function Mesas() {
     {ventana && typeof ventana === 'object' && ventana.tipo === 'abrir' && <AbrirMesa mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={() => { recargar(); setVentana({ tipo: 'pedido', mesa: ventana.mesa }) }} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'pedido' && <CargarPedido mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={listo} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'cobrar' && <Cobrar mesa={ventana.mesa} items={deMesa(ventana.mesa.id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? [])}
-      onCerrar={() => setVentana(null)} onListo={() => { setSel(null); listo() }} />}
+      parte={ventana.parte} onCerrar={() => setVentana(null)} onListo={() => { setSel(null); listo() }} onParcial={listo} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'juntar' && <JuntarMesas mesa={ventana.mesa} mesas={fijas} onCerrar={() => setVentana(null)} onListo={() => { setSel(ventana.mesa.id); listo() }} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'comensales' && <CambiarComensales mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={listo} />}
     {sentar && <Sentar r={sentar} mesas={fijas} onCerrar={() => setSentar(null)} onListo={() => { setSentar(null); recargar() }} />}
