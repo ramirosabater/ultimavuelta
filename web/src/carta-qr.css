@@ -112,3 +112,13 @@ body.body-madera { background: #1f130b; }
 .madera .modal { background: #24160d; color: var(--crema); border: 1px solid var(--line); }
 .madera .modal input { background: #160d07; color: var(--crema); border-color: var(--line); }
 .madera .pub-error { margin-top: 18px; }
+
+/* Aclaración de cada producto en "Tu pedido": que se vea y se entienda */
+.madera .pub-nota { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(244, 234, 216, .08); border: 2px dashed rgba(244, 234, 216, .35); }
+.madera .pub-nota.falta { border-color: #f0b400; background: rgba(240, 180, 0, .12); }
+.madera .pub-nota label { display: block; font-size: 16px; font-weight: 700; color: var(--crema); margin-bottom: 8px; }
+.madera .pub-nota.falta label { color: #ffd34d; }
+.madera .pub-nota input { font-size: 16px; }
+.pub-nota-ops { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.pub-nota-ops button { font: 700 16px var(--f-cuerpo, inherit); padding: 10px 16px; border-radius: 999px; border: 2px solid rgba(244, 234, 216, .5); background: transparent; color: var(--crema); cursor: pointer; }
+.pub-nota-ops button[aria-pressed="true"] { background: var(--rojo); border-color: var(--rojo); color: #fff; }

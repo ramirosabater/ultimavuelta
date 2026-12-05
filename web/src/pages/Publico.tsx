@@ -63,6 +63,14 @@ function Solapas({ nombres }: { nombres: string[] }) {
 }
 const LucesM = memo(Luces)
 
+/** Si la descripción ofrece elegir ("fritas u horneadas", "de carne o de pollo"), las opciones para tocar */
+function opcionesDe(desc?: string | null): string[] {
+  const m = (desc ?? '').match(/([a-záéíóúñ]+)\s+(?:u|o)\s+([a-záéíóúñ]+)\s*$/i)
+  if (!m) return []
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()
+  return [cap(m[1]), cap(m[2])]
+}
+
 const ESTADO = { esperando: 'Esperando al mozo', recibido: 'Recibido', preparando: 'Preparándose', listo: '¡Listo! Ya te lo llevan', entregado: 'Entregado' }
 
 /** La carta que ve el cliente al escanear el QR de la mesa. No necesita usuario. */
@@ -97,6 +105,9 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const sumar = (id: number, d: number) => setCarrito((k) => ({ ...k, [id]: { n: Math.max(0, Math.min(20, (k[id]?.n ?? 0) + d)), nota: k[id]?.nota ?? '' } }))
 
   async function pedir() {
+    // Si un plato pide elegir (fritas u horneadas…) y no eligieron, se avisa antes de mandar
+    const falta = items.find((x) => opcionesDe(x.p.descripcion).length && !x.nota.trim())
+    if (falta) { setMsj(`Elegí cómo querés ${falta.p.nombre}: ${opcionesDe(falta.p.descripcion).join(' o ').toLowerCase()}`); document.getElementById(`nota-${falta.p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
     setOcupado(true)
     const { error: e } = await supabase.rpc('pedir_desde_mesa', { p_token: token, p_items: items.map((x) => ({ producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null })) })
     setOcupado(false)
@@ -163,7 +174,15 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       <div className="m-h"><h2>Tu pedido</h2><button className="btn sm ghost" onClick={() => setVerCarrito(false)}>Seguir mirando</button></div>
       <div className="m-b">{items.map((x) => <div key={x.p.id} style={{ marginBottom: 12 }}>
         <div className="fila"><b className="grow">{x.n}× {x.p.nombre}</b><span className="mono">{plata(x.n * Number(x.p.precio))}</span></div>
-        <input placeholder="Aclaración (sin sal, punto jugoso…)" maxLength={140} value={x.nota} onChange={(e) => setCarrito((k) => ({ ...k, [x.p.id]: { ...k[x.p.id], nota: e.target.value } }))} style={{ marginTop: 4 }} />
+        {(() => {
+          const ops = opcionesDe(x.p.descripcion), poner = (nota: string) => setCarrito((k) => ({ ...k, [x.p.id]: { ...k[x.p.id], nota } }))
+          return <div className={`pub-nota${ops.length && !x.nota ? ' falta' : ''}`}>
+            <label htmlFor={`nota-${x.p.id}`}>{ops.length ? '👉 Elegí cómo lo querés' : '✍️ ¿Alguna aclaración? (opcional)'}</label>
+            {ops.length > 0 && <div className="pub-nota-ops">{ops.map((o) => <button key={o} type="button" aria-pressed={x.nota.toLowerCase().includes(o.toLowerCase())}
+              onClick={() => poner(x.nota.toLowerCase().includes(o.toLowerCase()) ? '' : x.n > 1 && x.nota ? `${x.nota}, ${o}` : o)}>{o}</button>)}</div>}
+            <input id={`nota-${x.p.id}`} placeholder={ops.length ? `Ej.: ${x.n > 1 ? `1 ${ops[0].toLowerCase()} y ${x.n - 1} ${ops[1]?.toLowerCase() ?? ''}` : ops[0]}` : 'Ej.: sin cebolla, bien cocida, sin hielo'} maxLength={140} value={x.nota} onChange={(e) => poner(e.target.value)} />
+          </div>
+        })()}
       </div>)}<div className="total-row"><span className="label">Total</span><span className="num">{plata(total)}</span></div>
         <p className="muted" style={{ fontSize: 13 }}>El mozo confirma el pedido antes de que salga. Se paga al final, en la mesa.</p></div>
       <div className="m-f"><span className="grow" /><button className="btn pri" disabled={ocupado} onClick={pedir}>{ocupado ? 'Enviando…' : 'Pedir'}</button></div>
