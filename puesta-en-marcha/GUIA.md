@@ -96,6 +96,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `24-plano-del-salon.sql` | Plano del salón en Mesas → Adentro: cada mesa en su lugar del local, con la barra y sus banquetas. Se acomodan arrastrando. Se puede pegar más de una vez |
 | `25-carta-solo-ver.sql` | QR de la carta sin mesa (solo para mirar, en /ver-carta): se imprime desde Carta y QR → Otros QR → La carta. Se puede pegar más de una vez |
 | `26-reporte-semanal.sql` | Cuentas corrientes en Tableros → Resumen y reporte semanal por mail (lunes 9:00) con la función `reporte` (secretos GMAIL_USUARIO y GMAIL_CLAVE_APP; la función va sin verificación de JWT). Se puede pegar más de una vez |
+| `27-pedir-desde-carta.sql` | Desde el QR de la carta general se puede pedir: eligen su mesa o la barra (con su nombre). El mozo confirma igual. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

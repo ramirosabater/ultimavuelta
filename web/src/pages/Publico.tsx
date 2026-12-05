@@ -8,7 +8,7 @@ import '../carta-qr.css'
 
 interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null }
 interface CartaQR {
-  local: string; bajada: string; mesa: number | null; solo_ver?: boolean
+  local: string; bajada: string; mesa: number | null; solo_ver?: boolean; nombre_cuenta?: string | null
   categorias: { nombre: string; productos: Prod[] }[]
   pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number }[] }[]
   llamado: boolean; cuenta?: boolean
@@ -83,6 +83,10 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const [verCarrito, setVerCarrito] = useState(false)
   const [msj, setMsj] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // Carta general (sin mesa): dónde está el cliente
+  const [donde, setDonde] = useState<number | 'barra' | null>(null)
+  const [nombreBarra, setNombreBarra] = useState('')
+  const [mesasLibres, setMesasLibres] = useState<{ numero: number; zona: string | null }[] | null>(null)
 
   const ultimo = useRef('')
   const cargar = useCallback(async () => {
@@ -108,6 +112,18 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     // Si un plato pide elegir (fritas u horneadas…) y no eligieron, se avisa antes de mandar
     const falta = items.find((x) => opcionesDe(x.p.descripcion).length && !x.nota.trim())
     if (falta) { setMsj(`Elegí cómo querés ${falta.p.nombre}: ${opcionesDe(falta.p.descripcion).join(' o ').toLowerCase()}`); document.getElementById(`nota-${falta.p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
+    if (soloVer) {
+      if (donde == null) { setMsj('Elegí en qué mesa estás (o la barra).'); document.getElementById('pub-donde')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
+      if (donde === 'barra' && nombreBarra.trim().length < 2) { setMsj('Poné tu nombre para que te encuentren en la barra.'); return }
+      setOcupado(true)
+      const { data, error: e } = await supabase.rpc('pedir_desde_carta', { p_mesa: donde === 'barra' ? null : donde, p_nombre: donde === 'barra' ? nombreBarra.trim() : null,
+        p_items: items.map((x) => ({ producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null })) })
+      setOcupado(false)
+      if (e) { setMsj(mensajeError(e)); return }
+      // Sigue en la carta de su mesa: ve cómo va el pedido, llama al mozo, pide la cuenta
+      window.location.href = `/m/${(data as { token: string }).token}`
+      return
+    }
     setOcupado(true)
     const { error: e } = await supabase.rpc('pedir_desde_mesa', { p_token: token, p_items: items.map((x) => ({ producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null })) })
     setOcupado(false)
@@ -127,7 +143,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       <h1 className="mv-titulo">{c?.local || NOMBRE}</h1>
       <span className="mv-firma">La carta</span>
       {bajada && <small className="mv-bajada">{bajada}</small>}
-      {mesa != null && <span className="pub-mesa mv-tag mv-mesa"><span>Mesa {mesa}</span></span>}
+      {c?.nombre_cuenta ? <span className="pub-mesa mv-tag mv-mesa"><span>Barra · {c.nombre_cuenta}</span></span>
+        : mesa != null && <span className="pub-mesa mv-tag mv-mesa"><span>Mesa {mesa}</span></span>}
     </div>
   </>
   if (error) return <div className="madera"><div className="pub">{cabeza()}<p className="pub-error">{error}</p></div></div>
@@ -135,7 +152,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const activos = c.pedidos.filter((p) => p.estado !== 'entregado')
 
   const ver = soloVer || !!c.solo_ver
-  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado || ver) return null
+  const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado) return null
     return n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
       : <button className={`pub-add${chico ? ' chico' : ''}`} aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button> }
 
@@ -163,7 +180,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     </section>)}
     <p className="mv-lema">Que la noche nos encuentre dando vueltas…</p>
     <footer className="pub-fin"><div className="label">En pista</div><Grilla /></footer>
-    {ver ? <p className="pub-solo-ver">Para pedir desde la mesa, escaneá el QR que está en tu mesa o llamá al mozo.</p> : <><div style={{ height: 110 }} />
+    {ver ? <><div style={{ height: 110 }} />{cuantos > 0 && <div className="pub-pie"><button className="btn pri grow" id="pub-ver-pedido" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button></div>}</> : <><div style={{ height: 110 }} />
     <div className="pub-pie">
       <button className="btn" onClick={() => llamar()} disabled={c.llamado}>{c.llamado ? 'El mozo ya viene' : 'Llamar al mozo'}</button>
       {cuantos > 0 ? <button className="btn pri grow" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button>
@@ -184,8 +201,30 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
           </div>
         })()}
       </div>)}<div className="total-row"><span className="label">Total</span><span className="num">{plata(total)}</span></div>
+        {ver && <DondeEstas mesas={mesasLibres} cargar={() => { if (!mesasLibres) supabase.rpc('mesas_para_pedir').then(({ data }) => setMesasLibres((data as { numero: number; zona: string | null }[]) ?? [])) }}
+          donde={donde} setDonde={setDonde} nombre={nombreBarra} setNombre={setNombreBarra} />}
         <p className="muted" style={{ fontSize: 13 }}>El mozo confirma el pedido antes de que salga. Se paga al final, en la mesa.</p></div>
       <div className="m-f"><span className="grow" /><button className="btn pri" disabled={ocupado} onClick={pedir}>{ocupado ? 'Enviando…' : 'Pedir'}</button></div>
     </div></div>}
   </div></div>
+}
+
+/** Carta general: "¿Dónde estás?" — el número de mesa o la barra (con el nombre) */
+function DondeEstas({ mesas, cargar, donde, setDonde, nombre, setNombre }: {
+  mesas: { numero: number; zona: string | null }[] | null; cargar: () => void
+  donde: number | 'barra' | null; setDonde: (d: number | 'barra') => void; nombre: string; setNombre: (n: string) => void
+}) {
+  useEffect(() => { cargar() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const afuera = (z: string | null) => /afuera|patio|vereda|terraza|exterior|jard/i.test(z ?? '')
+  const grupos = mesas ? [['Adentro', mesas.filter((m) => !afuera(m.zona))], ['Afuera', mesas.filter((m) => afuera(m.zona))]] as const : []
+  return <div className={`pub-nota pub-donde${donde == null ? ' falta' : ''}`} id="pub-donde">
+    <label>📍 ¿Dónde estás?</label>
+    {!mesas ? <p className="muted" style={{ margin: 0 }}>Cargando mesas…</p> : <>
+      {grupos.filter(([, l]) => l.length).map(([t, l]) => <div key={t} style={{ marginBottom: 8 }}><small className="pub-donde-t">{t}</small>
+        <div className="pub-nota-ops">{l.map((m) => <button key={m.numero} type="button" aria-pressed={donde === m.numero} onClick={() => setDonde(m.numero)}>Mesa {m.numero}</button>)}</div></div>)}
+      <div className="pub-nota-ops"><button type="button" aria-pressed={donde === 'barra'} onClick={() => setDonde('barra')}>🍺 En la barra</button></div>
+      {donde === 'barra' && <input id="pub-nombre" placeholder="Tu nombre (para encontrarte)" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus />}
+      <small className="pub-donde-t" style={{ display: 'block', marginTop: 6 }}>El número está en la mesa. Si no lo encontrás, llamá al mozo.</small>
+    </>}
+  </div>
 }

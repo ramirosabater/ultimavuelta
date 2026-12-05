@@ -37,7 +37,7 @@ function textoDebajo(t: Tipo, f: Record<string, string>) {
   if (t === 'wifi') return f.red ? `Red: ${f.red}${f.clave ? ` · Clave: ${f.clave}` : ''}` : ''
   if (t === 'instagram') return f.usuario ? `@${f.usuario.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '')}` : ''
   if (t === 'reservas') return 'Escaneá y elegí día y hora'
-  if (t === 'carta') return 'Escaneá y mirá la carta con precios'
+  if (t === 'carta') return 'Escaneá, mirá la carta y pedí'
   return ''
 }
 
@@ -89,7 +89,7 @@ export default function QRs() {
         <section className="panel">
           <div className="chips" id="qrx-tipo" style={{ marginBottom: 12 }}>{TIPOS.map((t) => <button key={t.v} className="chip" aria-pressed={tipo === t.v} onClick={() => cambiarTipo(t.v)}>{t.t}</button>)}</div>
           {tipo === 'wifi' && <div className="two">{campo('red', 'Nombre de la red', 'Ej.: UltimaVuelta')}{campo('clave', 'Clave (vacío si no tiene)', '', { autoComplete: 'off' })}</div>}
-          {tipo === 'carta' && <p className="muted" style={{ margin: 0 }}>La carta completa con precios, para mirar (sin mesa: desde acá no se pide). Va a: <b>{txt}</b> · <a href="/ver-carta" target="_blank" rel="noreferrer">verla</a></p>}
+          {tipo === 'carta' && <p className="muted" style={{ margin: 0 }}>La carta completa con precios. Se puede pedir: al mandar el pedido eligen su mesa o la barra. Va a: <b>{txt}</b> · <a href="/ver-carta" target="_blank" rel="noreferrer">verla</a></p>}
           {tipo === 'reservas' && <p className="muted" style={{ margin: 0 }}>Lleva a la página para reservar mesa: <b>{txt}</b></p>}
           {tipo === 'instagram' && campo('usuario', 'Usuario de Instagram', '@ultimavuelta')}
           {tipo === 'whatsapp' && <>{campo('numero', 'Número (con característica)', '297 4123456', { inputMode: 'tel' })}{campo('mensaje', 'Mensaje que ya aparece escrito (opcional)', 'Hola! Quiero hacer un pedido')}</>}

@@ -122,3 +122,6 @@ body.body-madera { background: #1f130b; }
 .pub-nota-ops { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .pub-nota-ops button { font: 700 16px var(--f-cuerpo, inherit); padding: 10px 16px; border-radius: 999px; border: 2px solid rgba(244, 234, 216, .5); background: transparent; color: var(--crema); cursor: pointer; }
 .pub-nota-ops button[aria-pressed="true"] { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+
+.pub-donde-t { color: var(--crema); opacity: .75; font-size: 13px; display: block; margin-bottom: 4px; }
+.pub-donde .pub-nota-ops button { min-width: 88px; }
