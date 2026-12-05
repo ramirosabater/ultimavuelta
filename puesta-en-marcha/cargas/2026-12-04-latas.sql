@@ -2,8 +2,8 @@
 -- Última Vuelta · Carga de latas (04/12/2026)
 --   Crea en la carta (Sin alcohol) las latas, a $ 5.200 cada una, contadas por unidad, y les suma lo que entró:
 --     Coca-Cola 54 · Sprite 54 · Coca-Cola Zero 42 · Fanta 18 · Schweppes Tónica 18 · Schweppes Pomelo 18
---   Si alguna ya existe con ese nombre, le pone el precio y le suma las unidades.
---   "Gaseosa (línea Coca)" queda pausada: ahora se elige cada sabor.
+--   Si alguna ya existe con ese nombre: le pone el precio y, si ya tiene stock, NO le suma nada (solo se carga a las que están en 0).
+--   "Gaseosa (línea Coca)" queda pausada (ahora se elige cada sabor), salvo que tenga stock: ahí queda como está.
 --   Se pega una vez en Supabase → SQL Editor → Run. Si se pega dos veces, no vuelve a sumar.
 -- =====================================================================
 
@@ -26,9 +26,14 @@ begin
       insert into productos (nombre, descripcion, categoria_id, precio, estacion, activo, controla_stock, stock, stock_min, orden)
       values (x.nombre, 'Lata', cat, 5200, est, true, true, x.cant, x.minimo, x.orden) returning id into pid;
     else
+      if exists (select 1 from productos where id = pid and controla_stock and stock > 0) then
+        -- Ya tiene stock: solo el precio
+        update productos set precio = 5200, activo = true where id = pid;
+        raise notice '% ya tenía stock: solo se actualizó el precio.', x.nombre;
+        continue;
+      end if;
       update productos set precio = 5200, activo = true, categoria_id = cat, estacion = est,
-             stock = case when controla_stock then stock else 0 end + x.cant, controla_stock = true,
-             stock_min = greatest(stock_min, x.minimo)
+             stock = x.cant, controla_stock = true, stock_min = greatest(stock_min, x.minimo)
        where id = pid;
     end if;
     insert into movimientos_stock (producto_id, tipo, cantidad, jornada, nota)
@@ -36,7 +41,7 @@ begin
   end loop;
 
   -- La gaseosa genérica se pausa (no se borra: queda su historia de ventas)
-  update productos set activo = false where categoria_id = cat and nombre = 'Gaseosa';
+  update productos set activo = false where categoria_id = cat and nombre = 'Gaseosa' and not (controla_stock and stock > 0);
   -- Agua saborizada, después de las latas
   update productos set orden = 9 where categoria_id = cat and nombre = 'Agua saborizada';
 
