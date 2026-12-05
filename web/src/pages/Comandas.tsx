@@ -29,13 +29,15 @@ export default function Comandas({ estacion }: { estacion: Estacion }) {
       tabla<Mesa[]>(supabase.from('mesas').select('id, numero, tipo, nombre')),
       leerParametros(),
       // Qué es cada producto (la descripción de la carta), para mostrarlo debajo del nombre
-      tabla<{ id: number; descripcion: string | null }[]>(supabase.from('productos').select('id, descripcion')),
+      tabla<{ id: number; descripcion: string | null; categorias: { nombre: string } | null }[]>(supabase.from('productos').select('id, descripcion, categorias(nombre)')),
     ])
     // "amarillo, rojo" en minutos; si hay un solo número, es el rojo y el amarillo es dos tercios
     const def = estacion === 'cocina' ? [15, 25] : [5, 10]
     const nums = (par[estacion === 'cocina' ? 'alerta_cocina' : 'alerta_barra'] ?? '').match(/\d+/g)?.map(Number) ?? []
     const lim = nums.length >= 2 ? nums.slice(0, 2) : nums.length === 1 ? [Math.round(nums[0] * 2 / 3), nums[0]] : def
-    return { pedidos, mesas: new Map(mesas.map((m) => [m.id, etiquetaMesa(m)])), lim, desc: new Map(prods.filter((p) => p.descripcion).map((p) => [p.id, p.descripcion!])) }
+    return { pedidos, mesas: new Map(mesas.map((m) => [m.id, etiquetaMesa(m)])), lim, desc: new Map(prods.filter((p) => p.descripcion).map((p) => [p.id, p.descripcion!])),
+      // Las entradas van primero: se marcan para priorizarlas
+      entradas: new Set(prods.filter((p) => /^entrada/i.test(p.categorias?.nombre ?? '')).map((p) => p.id)) }
   }, [estacion])
   useEnVivo(['pedidos', 'pedido_items'], recargar, 8)
 
@@ -108,9 +110,13 @@ export default function Comandas({ estacion }: { estacion: Estacion }) {
         {!lista.length ? <AutoVacio texto="Boxes libres: nada por acá" cat={estacion === 'barra' ? 'gol' : 'tc'} /> : lista.map((p) => {
           const mm = minutosDesde(p.creado)
           const nivel = c.estado === 'listo' ? '' : mm >= rojo ? 'crit' : mm >= amarillo ? 'warn' : ''
-          return <article key={p.id} className={`ticket${nivel ? ` t-${nivel}` : ''}${nuevos.has(p.id) ? ' t-nuevo' : ''}`}>
+          const esEntrada = (i: { producto_id?: number | null }) => !!i.producto_id && datos.entradas.has(i.producto_id)
+          const its = (p.pedido_items ?? []).filter((i) => i.estacion === estacion).sort((a, b) => Number(esEntrada(b)) - Number(esEntrada(a)))
+          const conEntradas = estacion === 'cocina' && c.estado !== 'listo' && its.some(esEntrada)
+          return <article key={p.id} className={`ticket${nivel ? ` t-${nivel}` : ''}${nuevos.has(p.id) ? ' t-nuevo' : ''}${conEntradas ? ' t-entradas' : ''}`}>
             <div className="th"><b>{nuevos.has(p.id) && <span className="t-nuevo-chip">NUEVO</span>}{datos.mesas.get(p.mesa_id) ?? 'Mesa'}</b><Pill tono={nivel as '' | 'warn' | 'crit'}>{hhmm(p.creado)} · {duracion(mm)}</Pill></div>
-            <Items items={(p.pedido_items ?? []).filter((i) => i.estacion === estacion)} precios={false}
+            {conEntradas && <div className="t-entradas-aviso">🥟 Trae entradas: sacalas primero</div>}
+            <Items items={its} precios={false} marca={(i) => estacion === 'cocina' && esEntrada(i) ? <span className="chip-entrada">ENTRADA</span> : null}
               detalle={(i) => i.producto_id ? datos.desc.get(i.producto_id) : null} />
             <button className={`btn${c.estado === 'listo' ? '' : ' pri'}`} disabled={ocupado}
               onClick={async () => { if (await correr(() => rpc('avanzar_comanda', { p_pedido: p.id, p_estacion: estacion, p_estado: c.sigue }))) recargar() }}>{c.boton}</button>

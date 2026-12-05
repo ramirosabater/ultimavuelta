@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { rpc, tabla, useConsulta } from '../lib/datos'
 import { supabase } from '../lib/supabase'
 import { fecha, jornada, plata } from '../lib/formato'
@@ -26,9 +26,9 @@ export function useCarta() {
 
 /** Lista de ítems con cantidad, nombre, nota y precio */
 type ItemVista = Pick<PedidoItem, 'cantidad' | 'nombre' | 'nota' | 'precio'> & { cortesia?: boolean; id?: number; producto_id?: number | null }
-export function Items({ items, precios = true, onItem, detalle }: { items: ItemVista[]; precios?: boolean; onItem?: (i: ItemVista) => void; detalle?: (i: ItemVista) => string | null | undefined }) {
+export function Items({ items, precios = true, onItem, detalle, marca }: { items: ItemVista[]; precios?: boolean; onItem?: (i: ItemVista) => void; detalle?: (i: ItemVista) => string | null | undefined; marca?: (i: ItemVista) => ReactNode }) {
   return <ul className="items">{items.map((i, k) => <li key={i.id ?? k} style={{ flexDirection: 'column', gap: 0 }}>
-    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="q">{i.cantidad}×</span><span>{i.nombre}{i.cortesia && <> <Pill tono="ok">invita la casa</Pill></>}</span>
+    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="q">{i.cantidad}×</span><span>{marca?.(i)}{i.nombre}{i.cortesia && <> <Pill tono="ok">invita la casa</Pill></>}</span>
       {precios && <span className="p">{plata(i.cantidad * i.precio)}</span>}
       {onItem && <button className="btn sm ghost item-mas" aria-label={`Corregir ${i.nombre}`} title="Sacar, invitar o pasar" onClick={() => onItem(i)}>⋯</button>}</span>
     {detalle?.(i) && <span className="item-detalle">{detalle(i)}</span>}
