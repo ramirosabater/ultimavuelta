@@ -7,7 +7,7 @@ import { LOGO, NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
 
 interface Info { activas: boolean; local: string; bajada: string; telefono: string; max: number; dias: number; hoy: string; cerrado: number[] }
-interface Turno { hora: string; libres: number }
+interface Turno { hora: string; libres: number; tarde?: boolean }
 interface MiReserva { nombre: string; personas: number; fecha: string; hora: string; nota: string | null; estado: string; pasada: boolean; local: string; bajada: string; telefono: string }
 
 const GUARDADAS = 'uv-reservas'
@@ -108,7 +108,8 @@ function NuevaReserva() {
       {turnos === null ? <p className="muted">Buscando lugares…</p>
         : !turnos.length ? <p className="muted">Ese día no tomamos reservas. Probá con otro.</p>
         : <div className="res-horas">{turnos.map((t) => { const no = t.libres < personas; return <button key={t.hora} aria-pressed={h === t.hora} disabled={no} onClick={() => setH(t.hora)}>
-            <b>{t.hora}</b>{no && <small>{t.libres ? `Quedan ${t.libres}` : 'Completo'}</small>}</button> })}</div>}
+            <b>{t.hora}</b>{no && <small>{t.tarde ? 'Ya no por acá' : t.libres ? `Quedan ${t.libres}` : 'Completo'}</small>}</button> })}</div>}
+      {turnos && turnos.length > 0 && turnos.every((t) => t.tarde) && <p className="muted" id="res-tarde" style={{ margin: '10px 0 0' }}>Para hoy ya no se puede reservar por acá (hay que hacerlo con anticipación).{wa ? <> <a href={wa} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a> y te decimos si hay lugar, o vení directo.</> : ' Vení directo y te buscamos lugar.'}</p>}
     </section>
 
     {h && <section className="res-paso stack">
