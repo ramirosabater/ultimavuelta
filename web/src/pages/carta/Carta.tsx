@@ -35,6 +35,7 @@ export default function Carta() {
 
   return <>
     <Cabeza etiqueta="Carta y QR" titulo="Carta">
+      <a className="btn" id="carta-cliente" href="/ver-carta" target="_blank" rel="noreferrer" title="Abre la carta tal cual la ve el cliente al escanear el QR">👁️ Ver como el cliente</a>
       <button className="btn" onClick={() => setVentana({ c: null })}>Nueva categoría</button>
       <button className="btn" data-ayuda="nuevo-producto" onClick={() => setVentana({ p: null })}>Nuevo producto</button>
       <button className="btn pri" data-ayuda="plato-del-dia" onClick={() => setVentana({ dia: true })}>Plato del día</button></Cabeza>

@@ -158,7 +158,7 @@ export default function Mesas() {
 
   return <>
     <Cabeza etiqueta="Salón" titulo="Mesas"><Pill tono="acc">{ocupadas} de {fijas.length} mesas ocupadas</Pill>
-      <PedidosQR /></Cabeza>
+      <PedidosQR /><a className="btn" id="m-carta-cliente" href="/ver-carta" target="_blank" rel="noreferrer" style={{ marginLeft: 8 }} title="Abre la carta tal cual la ve el cliente al escanear el QR">👁️ Carta del cliente</a></Cabeza>
 
     {(llamados.length > 0 || qr.length > 0 || listos.length > 0) && <div className="alerts" data-ayuda="avisos">
       {llamados.map((l) => <div key={`l${l.mesa_id}`} className="alert call">
