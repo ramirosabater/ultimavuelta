@@ -103,6 +103,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `31-pausa-sin-stock.sql` | Cuando se termina el barril de una cerveza o una botella de la barra, lo que la lleva sale «Agotado» solo en la carta y en la comanda, y vuelve cuando entra stock. Se puede pegar más de una vez |
 | `32-reservas-tarde.sql` | La página de reservas ya no dice «Completo» en los horarios que solo están cerrados por falta de anticipación. Se puede pegar más de una vez |
 | `33-reservas-minutos.sql` | Reservas por la página hasta 30 minutos antes del horario (antes eran 2 horas); se cambia en Configuración → Reservas. Se puede pegar más de una vez |
+| `34-promos.sql` | Promos: happy hour, descuentos %, 2x1 / 3x2 y combos, por día y horario (Carta y QR → Promos). Se aplican solas al cargar el pedido y se ven en el QR. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.

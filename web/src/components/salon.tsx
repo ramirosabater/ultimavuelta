@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { CadaUno, PartesIguales, imprimirPartes, type Parte } from './dividir'
 import { CC, ElegirCliente } from './clienteCC'
 import { NOMBRE } from '../lib/marca'
+import { esCombo, estimarTotal, idCombo, usePromos } from '../lib/promos'
 
 /** La carta para cargar pedidos (solo lo activo) */
 export function useCarta() {
@@ -25,10 +26,10 @@ export function useCarta() {
 }
 
 /** Lista de ítems con cantidad, nombre, nota y precio */
-type ItemVista = Pick<PedidoItem, 'cantidad' | 'nombre' | 'nota' | 'precio'> & { cortesia?: boolean; id?: number; producto_id?: number | null }
+type ItemVista = Pick<PedidoItem, 'cantidad' | 'nombre' | 'nota' | 'precio'> & { cortesia?: boolean; id?: number; producto_id?: number | null; promo?: string | null }
 export function Items({ items, precios = true, onItem, detalle, marca }: { items: ItemVista[]; precios?: boolean; onItem?: (i: ItemVista) => void; detalle?: (i: ItemVista) => string | null | undefined; marca?: (i: ItemVista) => ReactNode }) {
   return <ul className="items">{items.map((i, k) => <li key={i.id ?? k} style={{ flexDirection: 'column', gap: 0 }}>
-    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="q">{i.cantidad}×</span><span>{marca?.(i)}{i.nombre}{i.cortesia && <> <Pill tono="ok">invita la casa</Pill></>}</span>
+    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="q">{i.cantidad}×</span><span>{marca?.(i)}{i.nombre}{i.cortesia && <> <Pill tono="ok">invita la casa</Pill></>}{i.promo && !i.cortesia && <> <span className="pill-promo">{i.promo}</span></>}</span>
       {precios && <span className="p">{plata(i.cantidad * i.precio)}</span>}
       {onItem && <button className="btn sm ghost item-mas" aria-label={`Corregir ${i.nombre}`} title="Sacar, invitar o pasar" onClick={() => onItem(i)}>⋯</button>}</span>
     {detalle?.(i) && <span className="item-detalle">{detalle(i)}</span>}
@@ -51,14 +52,20 @@ interface Linea { producto: Producto; cantidad: number; nota: string }
 
 export function CargarPedido({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar: () => void; onListo: () => void }) {
   const { datos } = useCarta()
+  const vivas = usePromos()
   const [cat, setCat] = useState<number | null>(null)
   const [lineas, setLineas] = useState<Linea[]>([])
   const [buscar, setBuscar] = useState('')
   const { correr, ocupado } = useAccion()
-  const cats = datos?.cats.filter((c) => datos.prods.some((p) => p.categoria_id === c.id)) ?? []
+  // Los combos que valen ahora van como una categoría más (al principio), con id negativo
+  const combos = useMemo(() => vivas.combos.map((cb) => ({ id: idCombo(cb), nombre: cb.nombre, precio: Number(cb.precio), categoria_id: -1, activo: true,
+    controla_stock: false, stock: 0, sin_insumo: cb.agotado, descripcion: cb.descripcion } as unknown as Producto)), [vivas.combos])
+  const todos = useMemo(() => [...combos, ...(datos?.prods ?? [])], [combos, datos])
+  const cats = [...(combos.length ? [{ id: -1, nombre: '🎉 Combos' } as Categoria] : []), ...(datos?.cats.filter((c) => datos.prods.some((p) => p.categoria_id === c.id)) ?? [])]
   const catSel = cat ?? cats[0]?.id
-  const visibles = (datos?.prods ?? []).filter((p) => buscar.trim() ? p.nombre.toLowerCase().includes(buscar.trim().toLowerCase()) : p.categoria_id === catSel)
-  const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio, 0)
+  const visibles = todos.filter((p) => buscar.trim() ? p.nombre.toLowerCase().includes(buscar.trim().toLowerCase()) : p.categoria_id === catSel)
+  const precioDe = (p: Producto) => esCombo(p.id) ? Number(p.precio) : Number(vivas.precios[String(p.id)]?.precio ?? p.precio)
+  const { total, regalo } = estimarTotal(lineas.map((l) => ({ id: l.producto.id, n: l.cantidad, precio: precioDe(l.producto) })), vivas)
   const sumar = (p: Producto, d: number) => setLineas((ls) => {
     const i = ls.findIndex((l) => l.producto.id === p.id)
     if (i < 0) return d > 0 ? [...ls, { producto: p, cantidad: d, nota: '' }] : ls
@@ -68,9 +75,10 @@ export function CargarPedido({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar
   const enCarrito = (id: number) => lineas.find((l) => l.producto.id === id)?.cantidad ?? 0
 
   return <Modal titulo={`Pedido · ${etiquetaMesa(mesa)}`} onCerrar={onCerrar} ancho={720}
-    pie={<><div className="grow"><div className="label">Total</div><div className="mono" style={{ fontWeight: 600, fontSize: 18 }}>{plata(total)}</div></div>
+    pie={<><div className="grow"><div className="label">Total</div><div className="mono" style={{ fontWeight: 600, fontSize: 18 }}>{plata(total)}</div>
+      {regalo > 0 && <small className="muted">con 2x1: −{plata(regalo)}</small>}</div>
       <button className="btn pri" disabled={!lineas.length || ocupado} onClick={async () => {
-        const items = lineas.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad, nota: l.nota }))
+        const items = lineas.map((l) => esCombo(l.producto.id) ? { combo_id: -l.producto.id, cantidad: l.cantidad, nota: l.nota } : { producto_id: l.producto.id, cantidad: l.cantidad, nota: l.nota })
         if (await correr(() => rpc('cargar_pedido', { p_mesa: mesa.id, p_items: items }), 'Comanda enviada')) onListo()
       }}>Enviar comanda</button></>}>
     <input id="ped-buscar" type="search" placeholder="Buscar en la carta…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
@@ -81,8 +89,11 @@ export function CargarPedido({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar
     {!datos ? <p className="cargando">Cargando la carta…</p> : !datos.prods.length ? <div className="kempty">La carta está vacía. Cargá productos en Carta y QR.</div> :
       <div className="prod-grid">{visibles.map((p) => {
         const ago = (p.controla_stock && p.stock <= 0) || !!p.sin_insumo, q = enCarrito(p.id)
+        const pr = vivas.precios[String(p.id)], nx = vivas.nxm[String(p.id)]
         return <button key={p.id} className="prod-btn" disabled={ago} onClick={() => sumar(p, 1)} aria-label={`Agregar ${p.nombre}`}>
-          <b>{p.nombre}</b><span className="mono">{ago ? 'Agotado' : plata(p.precio)}{p.controla_stock && !ago ? ` · quedan ${p.stock}` : ''}</span>
+          {!ago && (pr || nx) && <span className="promo">{pr ? pr.promo : `${nx.n}x${nx.m}`}</span>}
+          <b>{p.nombre}</b>{esCombo(p.id) && p.descripcion && <small className="muted" style={{ fontSize: 11 }}>{p.descripcion}</small>}
+          <span className="mono">{ago ? 'Agotado' : pr ? <><s>{plata(p.precio)}</s>{plata(pr.precio)}</> : plata(p.precio)}{p.controla_stock && !ago ? ` · quedan ${p.stock}` : ''}</span>
           {q > 0 && <span className="q">{q}</span>}
         </button>
       })}</div>}
@@ -141,7 +152,7 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
   const { correr, ocupado } = useAccion()
   const agrupados = useMemo(() => {
     const m = new Map<string, ItemVista>()
-    for (const i of items) { const k = `${i.nombre}|${i.precio}|${i.cortesia ? 1 : 0}`; const x = m.get(k); if (x) x.cantidad += i.cantidad; else m.set(k, { cantidad: i.cantidad, nombre: i.nombre, precio: i.precio, nota: null, cortesia: i.cortesia }) }
+    for (const i of items) { const k = `${i.nombre}|${i.precio}|${i.cortesia ? 1 : 0}|${i.promo ?? ''}`; const x = m.get(k); if (x) x.cantidad += i.cantidad; else m.set(k, { cantidad: i.cantidad, nombre: i.nombre, precio: i.precio, nota: null, cortesia: i.cortesia, promo: i.promo }) }
     return [...m.values()]
   }, [items])
   const sub = agrupados.reduce((s, i) => s + i.cantidad * i.precio, 0)

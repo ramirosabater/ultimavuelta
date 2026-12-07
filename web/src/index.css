@@ -507,3 +507,15 @@ tr.clic:hover td { background: var(--sunk); }
 .btn.qr-pedidos.pausado { background: #f6c343; border-color: #000; color: #000; font-weight: 800; }
 .pub-pausa { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 14px; padding: 12px 14px; border: 2px solid #000; border-radius: 14px; background: #fff3c4; color: #000; font-size: 15px; box-shadow: 3px 3px 0 #000; }
 .pub-pausa b { font-size: 17px; }
+
+/* Promos */
+.pr-lista { display: grid; gap: 10px; }
+.pr-card.pausada { opacity: .6; }
+.pr-items { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.pill-promo, .pub-promo-tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #f6c343; color: #000; border: 1px solid #000; vertical-align: middle; letter-spacing: .02em; }
+.prod-btn .promo { font-size: 11px; font-weight: 800; color: #000; background: #f6c343; border-radius: 6px; padding: 0 5px; align-self: flex-start; }
+.prod-btn s, .pub-precio s { opacity: .55; font-weight: 400; margin-right: 6px; }
+.pub-promos { margin: 10px 0 14px; padding: 12px 14px; border: 2px solid #000; border-radius: 14px; background: #ffe27a; color: #000; box-shadow: 3px 3px 0 #000; }
+.pub-promos h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: .02em; }
+.pub-promos ul { margin: 0; padding-left: 18px; font-size: 15px; }
+.pub-promos li { margin: 2px 0; }

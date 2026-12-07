@@ -8,7 +8,7 @@ import { costoPorcion, pillCosto } from '../../components/stock'
 import { Cabeza, Modal, Pill, useAccion } from '../../components/ui'
 import { costoFilas, EstimarReceta, FilasReceta, filasDe, filaVacia, itemsFilas, type FilaReceta } from '../../components/receta'
 
-export const SubNavCarta = () => <SubNav items={[['/carta', 'Carta'], ['/carta/platos', 'Platos del día'], ['/carta/mesas', 'Mesas y QR'], ['/carta/qr', 'Otros QR']]} />
+export const SubNavCarta = () => <SubNav items={[['/carta', 'Carta'], ['/carta/platos', 'Platos del día'], ['/carta/promos', 'Promos'], ['/carta/mesas', 'Mesas y QR'], ['/carta/qr', 'Otros QR']]} />
 const EST: Record<Estacion, string> = { cocina: 'Cocina', barra: 'Bebidas' }
 
 export default function Carta() {

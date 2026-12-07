@@ -5,8 +5,10 @@ import { hhmm, plata } from '../lib/formato'
 import { NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
 import '../carta-qr.css'
+import { esCombo, estimarTotal, etiquetaPromo, idCombo, usePromos } from '../lib/promos'
 
-interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null }
+interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null
+  lista?: number; promo?: string; nxm?: string }   // promo: precio de carta tachado y el cartel
 interface CartaQR {
   local: string; bajada: string; mesa: number | null; solo_ver?: boolean; nombre_cuenta?: string | null
   pedidos_qr?: boolean   // false: pedidos por QR en pausa (se toman en la mesa)
@@ -79,6 +81,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const params = useParams()
   const token = soloVer ? 'ver' : params.token ?? ''
   const [c, setC] = useState<CartaQR | null>(null)
+  const vivas = usePromos()
   const [error, setError] = useState('')
   const [carrito, setCarrito] = useState<Record<number, { n: number; nota: string }>>({})
   const [verCarrito, setVerCarrito] = useState(false)
@@ -102,10 +105,22 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   useEffect(() => { document.body.classList.add('body-madera'); return () => document.body.classList.remove('body-madera') }, [])
   useEffect(() => { if (!msj) return; const t = window.setTimeout(() => setMsj(''), 3500); return () => window.clearTimeout(t) }, [msj])
 
-  const nombresCat = useMemo(() => (c?.categorias ?? []).map((k) => k.nombre), [c])
-  const productos = useMemo(() => Object.fromEntries((c?.categorias ?? []).flatMap((k) => k.productos).map((p) => [p.id, p])), [c])
+  // La carta con las promos que valen ahora: precio de promo (con el de carta tachado), cartel de 2x1 y los combos arriba
+  const categorias = useMemo(() => {
+    const ks = (c?.categorias ?? []).map((k) => ({ ...k, productos: k.productos.map((p) => {
+      const pr = vivas.precios[String(p.id)], nx = vivas.nxm[String(p.id)]
+      return pr ? { ...p, precio: Number(pr.precio), lista: Number(p.precio), promo: pr.promo } : nx ? { ...p, nxm: `${nx.n}x${nx.m}`, promo: nx.promo } : p
+    }) }))
+    const combos: Prod[] = vivas.combos.map((cb) => ({ id: idCombo(cb), nombre: cb.nombre, descripcion: cb.descripcion, precio: Number(cb.precio), agotado: cb.agotado,
+      lista: Number(cb.lista) > Number(cb.precio) ? Number(cb.lista) : undefined, promo: cb.hasta ? `hasta las ${cb.hasta}` : 'Combo' }))
+    return combos.length ? [{ nombre: 'Combos y promos', productos: combos }, ...ks] : ks
+  }, [c, vivas])
+  const nombresCat = useMemo(() => categorias.map((k) => k.nombre), [categorias])
+  const productos = useMemo(() => Object.fromEntries(categorias.flatMap((k) => k.productos).map((p) => [p.id, p])), [categorias])
   const items = Object.entries(carrito).filter(([, v]) => v.n > 0).map(([id, v]) => ({ p: productos[Number(id)], ...v })).filter((x) => x.p)
-  const total = items.reduce((s, x) => s + x.n * Number(x.p.precio), 0)
+  const { total, regalo } = estimarTotal(items.map((x) => ({ id: x.p.id, n: x.n, precio: Number(x.p.precio) })), vivas)
+  const itemPedido = (x: (typeof items)[number]) => esCombo(x.p.id) ? { combo_id: -x.p.id, cantidad: x.n, nota: x.nota.trim() || null } : { producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null }
+  const precioVista = (p: Prod) => p.agotado ? 'Agotado' : <>{p.lista ? <s>{plata(p.lista)}</s> : null}{plata(p.precio)}{p.nxm && <> <span className="pub-promo-tag">{p.nxm}</span></>}</>
   const cuantos = items.reduce((s, x) => s + x.n, 0)
   const sumar = (id: number, d: number) => setCarrito((k) => ({ ...k, [id]: { n: Math.max(0, Math.min(20, (k[id]?.n ?? 0) + d)), nota: k[id]?.nota ?? '' } }))
 
@@ -118,7 +133,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       if (donde === 'barra' && nombreBarra.trim().length < 2) { setMsj('Poné tu nombre para que te encuentren en la barra.'); return }
       setOcupado(true)
       const { data, error: e } = await supabase.rpc('pedir_desde_carta', { p_mesa: donde === 'barra' ? null : donde, p_nombre: donde === 'barra' ? nombreBarra.trim() : null,
-        p_items: items.map((x) => ({ producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null })) })
+        p_items: items.map(itemPedido) })
       setOcupado(false)
       if (e) { setMsj(mensajeError(e)); return }
       // Sigue en la carta de su mesa: ve cómo va el pedido, llama al mozo, pide la cuenta
@@ -126,7 +141,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       return
     }
     setOcupado(true)
-    const { error: e } = await supabase.rpc('pedir_desde_mesa', { p_token: token, p_items: items.map((x) => ({ producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null })) })
+    const { error: e } = await supabase.rpc('pedir_desde_mesa', { p_token: token, p_items: items.map(itemPedido) })
     setOcupado(false)
     if (e) { setMsj(mensajeError(e)); return }
     setCarrito({}); setVerCarrito(false); setMsj('¡Listo! El mozo confirma tu pedido en un momento.'); cargar()
@@ -164,21 +179,24 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
     {!pedible && <div className="pub-pausa" id="pub-pausa"><b>🙋 Ahora los pedidos se toman en la mesa</b><span>{ver ? 'Mirá la carta tranquilo y cuando estés listo llamá a la moza.' : 'Mirá la carta y tocá «Llamar a la moza»: te atiende enseguida.'}</span></div>}
+    {vivas.promos.length > 0 && <section className="pub-promos" id="pub-promos"><h3>🎉 Promos de ahora</h3><ul>{vivas.promos.map((pr) => { const e = etiquetaPromo(pr)
+      return <li key={pr.id}><b>{pr.nombre}</b>{e.tipo && pr.tipo !== 'precio' && !pr.nombre.includes(e.tipo) ? ` · ${e.tipo}` : ''}{e.hasta ? ` · ${e.hasta}` : ''}</li> })}</ul></section>}
     <Solapas nombres={nombresCat} />
-    {c.categorias.map((k, i) => <section key={k.nombre} id={`cat-${i}`} className="pub-sec"><h2>{k.nombre}</h2>
+    {categorias.map((k, i) => <section key={k.nombre} id={`cat-${i}`} className="pub-sec"><h2>{k.nombre}</h2>
       {FIRMA[k.nombre] && <span className="mv-sec-firma">{FIRMA[k.nombre]}</span>}
       {agrupar(k.productos).map((f) => 'p' in f ? <div key={f.p.id} className={`pub-prod ${f.p.foto ? 'con-foto' : ''} ${f.p.agotado ? 'agotado' : ''}`}>
         {f.p.foto && <img className="mv-foto" src={f.p.foto} alt="" loading="lazy" width={84} height={112} />}
         <div className="grow"><b className="mv-nombre">{f.p.nombre}</b>
           {(f.p.graduacion != null || f.p.ibu != null) && <div className="mv-datos">{f.p.graduacion != null && <span className="mv-tag"><span>{grad(f.p.graduacion)}</span></span>}{f.p.ibu != null && <span className="mv-tag"><span>IBU {f.p.ibu}</span></span>}</div>}
           {f.p.descripcion && <div className="muted">{f.p.descripcion}</div>}
-          <div className="pub-precio">{f.p.agotado ? 'Agotado' : plata(f.p.precio)}</div></div>
+          {f.p.promo && !f.p.agotado && <span className="pub-promo-tag">{f.p.promo}</span>}
+          <div className="pub-precio">{precioVista(f.p)}</div></div>
         {boton(f.p)}
       </div> : <div key={f.titulo + f.items[0].p.id} className="pub-prod con-foto grupo">
         <img className="mv-foto" src={f.foto} alt="" loading="lazy" width={84} height={112} />
         <div className="grow"><b className="mv-nombre">{f.titulo}</b><span className="mv-sec-firma" style={{ fontSize: 18, margin: '2px 0 0' }}>y sus versiones</span>
           <ul className="mv-versiones">{f.items.map(({ p, sub }) => <li key={p.id} className={p.agotado ? 'agotado' : ''}>
-            <span className="v">{sub}</span><span className="pub-precio">{p.agotado ? 'Agotado' : plata(p.precio)}</span>{boton(p, true)}</li>)}</ul></div>
+            <span className="v">{sub}</span><span className="pub-precio">{precioVista(p)}</span>{boton(p, true)}</li>)}</ul></div>
       </div>)}
     </section>)}
     <p className="mv-lema">Que la noche nos encuentre dando vueltas…</p>
@@ -204,7 +222,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
             <input id={`nota-${x.p.id}`} placeholder={ops.length ? `Ej.: ${x.n > 1 ? `1 ${ops[0].toLowerCase()} y ${x.n - 1} ${ops[1]?.toLowerCase() ?? ''}` : ops[0]}` : 'Ej.: sin cebolla, bien cocida, sin hielo'} maxLength={140} value={x.nota} onChange={(e) => poner(e.target.value)} />
           </div>
         })()}
-      </div>)}<div className="total-row"><span className="label">Total</span><span className="num">{plata(total)}</span></div>
+      </div>)}{regalo > 0 && <div className="fila" id="pub-regalo"><span className="grow">🎉 Promo 2x1 / 3x2</span><span className="mono">−{plata(regalo)}</span></div>}
+        <div className="total-row"><span className="label">Total</span><span className="num">{plata(total)}</span></div>
         {ver && <DondeEstas mesas={mesasLibres} cargar={() => { if (!mesasLibres) supabase.rpc('mesas_para_pedir').then(({ data }) => setMesasLibres((data as { numero: number; zona: string | null }[]) ?? [])) }}
           donde={donde} setDonde={setDonde} nombre={nombreBarra} setNombre={setNombreBarra} />}
         <p className="muted" style={{ fontSize: 13 }}>El mozo confirma el pedido antes de que salga. Se paga al final, en la mesa.</p></div>

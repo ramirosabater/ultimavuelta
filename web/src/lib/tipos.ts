@@ -43,7 +43,7 @@ export interface Mesa {
 }
 /** mesa: una mesa del salón · el resto: cuentas sin mesa (se apagan al cobrarlas) */
 export type TipoCuenta = 'mesa' | 'llevar' | 'delivery' | 'barra' | 'aparte'
-export interface PedidoItem { id: number; pedido_id: number; producto_id: number | null; nombre: string; cantidad: number; precio: number; estacion: Estacion; nota: string | null; cortesia?: boolean }
+export interface PedidoItem { id: number; pedido_id: number; producto_id: number | null; nombre: string; cantidad: number; precio: number; estacion: Estacion; nota: string | null; cortesia?: boolean; promo?: string | null; precio_lista?: number | null }
 export interface Pedido {
   id: number; mesa_id: number; origen: 'mozo' | 'qr'; confirmado: boolean; creado: string; mozo_id: string | null
   est_cocina: EstadoComanda | null; est_barra: EstadoComanda | null; t_cocina_listo: string | null; t_barra_listo: string | null
@@ -62,7 +62,7 @@ export interface Ticket {
   subtotal: number; descuento_pct: number; total: number; medio: string; costo: number; sin_factura: boolean
   propina?: number; mesa_nombre?: string | null
   a_cuenta?: number; es_parcial?: boolean; parcial_quien?: string | null   // pagos parciales
-  ticket_items?: { nombre: string; cantidad: number; precio: number }[]
+  ticket_items?: { nombre: string; cantidad: number; precio: number; promo?: string | null }[]
 }
 export interface GastoFijo {
   id: number; concepto: string; categoria: string; proveedor_id: number | null; dia: number; monto: number | null

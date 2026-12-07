@@ -12,13 +12,13 @@ export interface DatosTicket { t: Ticket; pagos: PagoT[]; local: string; bajada:
 export const datosTicket = (id: number) => rpc<DatosTicket>('ticket_para_imprimir', { p_ticket: id })
 
 export function htmlTicket({ t, pagos, local, bajada }: DatosTicket) {
-  const items = new Map<string, { nombre: string; cantidad: number; precio: number }>()
-  for (const i of t.ticket_items ?? []) { const k = `${i.nombre}|${i.precio}`; const x = items.get(k); if (x) x.cantidad += i.cantidad; else items.set(k, { ...i }) }
+  const items = new Map<string, { nombre: string; cantidad: number; precio: number; promo?: string | null }>()
+  for (const i of t.ticket_items ?? []) { const k = `${i.nombre}|${i.precio}|${i.promo ?? ''}`; const x = items.get(k); if (x) x.cantidad += i.cantidad; else items.set(k, { ...i }) }
   const h = new Date(t.hora)
   const cuando = `${h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
   const mesa = t.mesa_nombre ?? (t.mesa_numero ? `Mesa ${t.mesa_numero}` : '')
   const desc = Number(t.descuento_pct) || 0, prop = Number(t.propina) || 0, aCuenta = Number(t.a_cuenta) || 0
-  const filas = t.es_parcial ? `<tr><td>Pago a cuenta${t.parcial_quien ? ` (${esc(t.parcial_quien)})` : ''}</td><td class="r">${plata(t.total)}</td></tr>` : [...items.values()].map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}</td><td class="r">${Number(i.precio) ? plata(i.cantidad * i.precio) : 'invita la casa'}</td></tr>`).join('')
+  const filas = t.es_parcial ? `<tr><td>Pago a cuenta${t.parcial_quien ? ` (${esc(t.parcial_quien)})` : ''}</td><td class="r">${plata(t.total)}</td></tr>` : [...items.values()].map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.promo ? `<div class="m">${esc(i.promo)}</div>` : ''}</td><td class="r">${Number(i.precio) ? plata(i.cantidad * i.precio) : i.promo ? 'promo' : 'invita la casa'}</td></tr>`).join('')
   const medios = pagos.length > 1 ? pagos.map((p) => `<tr><td>${esc(p.medio)}</td><td class="r">${plata(p.monto)}</td></tr>`).join('') : `<tr><td>Pago</td><td class="r">${esc(pagos[0]?.medio ?? t.medio)}</td></tr>`
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ticket ${t.id}</title>
 <style>
@@ -59,13 +59,13 @@ export async function imprimirTicket(id: number, auto = true) {
 /** La cuenta (precuenta) para llevar a la mesa antes de cobrar: lo consumido, el total y una propina sugerida. No es comprobante. */
 export interface DatosCuenta {
   local: string; mesa: string; comensales?: number | null
-  items: { nombre: string; cantidad: number; precio: number; cortesia?: boolean }[]
+  items: { nombre: string; cantidad: number; precio: number; cortesia?: boolean; promo?: string | null }[]
   descuentoPct?: number
   pagado?: number   // ya pagado a cuenta
 }
 export function htmlCuenta({ local, mesa, comensales, items, descuentoPct, pagado: pagadoAntes }: DatosCuenta) {
-  const g = new Map<string, { nombre: string; cantidad: number; precio: number }>()
-  for (const i of items) { const precio = i.cortesia ? 0 : Number(i.precio); const k = `${i.nombre}|${precio}`; const x = g.get(k); if (x) x.cantidad += i.cantidad; else g.set(k, { nombre: i.nombre, cantidad: i.cantidad, precio }) }
+  const g = new Map<string, { nombre: string; cantidad: number; precio: number; promo?: string | null }>()
+  for (const i of items) { const precio = i.cortesia ? 0 : Number(i.precio); const promo = i.cortesia ? null : i.promo; const k = `${i.nombre}|${precio}|${promo ?? ''}`; const x = g.get(k); if (x) x.cantidad += i.cantidad; else g.set(k, { nombre: i.nombre, cantidad: i.cantidad, precio, promo }) }
   const lista = [...g.values()]
   const sub = lista.reduce((s, i) => s + i.cantidad * i.precio, 0)
   const d = Math.min(100, Math.max(0, Number(descuentoPct) || 0))
@@ -74,7 +74,7 @@ export function htmlCuenta({ local, mesa, comensales, items, descuentoPct, pagad
   const total = Math.max(0, consumo - pagado)
   const h = new Date()
   const cuando = `${h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
-  const filas = lista.map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.cantidad > 1 && i.precio ? `<div class="m">${i.cantidad} × ${plata(i.precio)}</div>` : ''}</td><td class="r">${i.precio ? plata(i.cantidad * i.precio) : 'invita la casa'}</td></tr>`).join('')
+  const filas = lista.map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.promo ? `<div class="m">${esc(i.promo)}</div>` : ''}${i.cantidad > 1 && i.precio ? `<div class="m">${i.cantidad} × ${plata(i.precio)}</div>` : ''}</td><td class="r">${i.precio ? plata(i.cantidad * i.precio) : i.promo ? 'promo' : 'invita la casa'}</td></tr>`).join('')
   const sug = [10, 15].map((p) => `<tr class="m"><td>Con ${p} % de propina</td><td class="r">${plata(Math.round(total * (1 + p / 100) / 100) * 100)}</td></tr>`).join('')
   const porCabeza = comensales && comensales > 1 && !pagado ? `<tr class="m"><td>Entre ${comensales}, c/u</td><td class="r">${plata(Math.ceil(total / comensales / 10) * 10)}</td></tr>` : ''
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuenta ${esc(mesa)}</title>
