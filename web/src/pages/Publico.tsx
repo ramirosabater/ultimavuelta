@@ -5,7 +5,7 @@ import { hhmm, plata } from '../lib/formato'
 import { NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
 import '../carta-qr.css'
-import { esCombo, estimarTotal, etiquetaPromo, idCombo, usePromos } from '../lib/promos'
+import { conRegalo, esCombo, estimarTotal, etiquetaPromo, idCombo, usePromos } from '../lib/promos'
 
 interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null
   lista?: number; promo?: string; nxm?: string }   // promo: precio de carta tachado y el cartel
@@ -118,8 +118,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const nombresCat = useMemo(() => categorias.map((k) => k.nombre), [categorias])
   const productos = useMemo(() => Object.fromEntries(categorias.flatMap((k) => k.productos).map((p) => [p.id, p])), [categorias])
   const items = Object.entries(carrito).filter(([, v]) => v.n > 0).map(([id, v]) => ({ p: productos[Number(id)], ...v })).filter((x) => x.p)
-  const { total, regalo } = estimarTotal(items.map((x) => ({ id: x.p.id, n: x.n, precio: Number(x.p.precio) })), vivas)
-  const itemPedido = (x: (typeof items)[number]) => esCombo(x.p.id) ? { combo_id: -x.p.id, cantidad: x.n, nota: x.nota.trim() || null } : { producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null }
+  const { total, regalo } = estimarTotal(items.map((x) => ({ id: x.p.id, n: conRegalo(x.p.id, x.n, vivas), precio: Number(x.p.precio) })), vivas)
+  const itemPedido = (x: (typeof items)[number]) => esCombo(x.p.id) ? { combo_id: -x.p.id, cantidad: x.n, nota: x.nota.trim() || null } : { producto_id: x.p.id, cantidad: conRegalo(x.p.id, x.n, vivas), nota: x.nota.trim() || null }
   const precioVista = (p: Prod) => p.agotado ? 'Agotado' : <>{p.lista ? <s>{plata(p.lista)}</s> : null}{plata(p.precio)}{p.nxm && <> <span className="pub-promo-tag">{p.nxm}</span></>}</>
   const cuantos = items.reduce((s, x) => s + x.n, 0)
   const sumar = (id: number, d: number) => setCarrito((k) => ({ ...k, [id]: { n: Math.max(0, Math.min(20, (k[id]?.n ?? 0) + d)), nota: k[id]?.nota ?? '' } }))
@@ -211,7 +211,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     {verCarrito && <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setVerCarrito(false) }}><div className="modal" role="dialog" aria-label="Tu pedido">
       <div className="m-h"><h2>Tu pedido</h2><button className="btn sm ghost" onClick={() => setVerCarrito(false)}>Seguir mirando</button></div>
       <div className="m-b">{items.map((x) => <div key={x.p.id} style={{ marginBottom: 12 }}>
-        <div className="fila"><b className="grow">{x.n}× {x.p.nombre}</b><span className="mono">{plata(x.n * Number(x.p.precio))}</span></div>
+        <div className="fila"><b className="grow">{x.n}× {x.p.nombre}{conRegalo(x.p.id, x.n, vivas) > x.n && <> <span className="pub-promo-tag">{x.p.nxm}: te llevás {conRegalo(x.p.id, x.n, vivas)}</span></>}</b><span className="mono">{plata(x.n * Number(x.p.precio))}</span></div>
         {x.p.descripcion && <div className="pub-ped-desc">{x.p.descripcion}</div>}
         {(() => {
           const ops = opcionesDe(x.p.descripcion), poner = (nota: string) => setCarrito((k) => ({ ...k, [x.p.id]: { ...k[x.p.id], nota } }))
@@ -222,7 +222,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
             <input id={`nota-${x.p.id}`} placeholder={ops.length ? `Ej.: ${x.n > 1 ? `1 ${ops[0].toLowerCase()} y ${x.n - 1} ${ops[1]?.toLowerCase() ?? ''}` : ops[0]}` : 'Ej.: sin cebolla, bien cocida, sin hielo'} maxLength={140} value={x.nota} onChange={(e) => poner(e.target.value)} />
           </div>
         })()}
-      </div>)}{regalo > 0 && <div className="fila" id="pub-regalo"><span className="grow">🎉 Promo 2x1 / 3x2</span><span className="mono">−{plata(regalo)}</span></div>}
+      </div>)}{regalo > 0 && <div className="fila muted" id="pub-regalo"><span className="grow">🎉 De regalo por la promo</span><span className="mono">{plata(regalo)}</span></div>}
         <div className="total-row"><span className="label">Total</span><span className="num">{plata(total)}</span></div>
         {ver && <DondeEstas mesas={mesasLibres} cargar={() => { if (!mesasLibres) supabase.rpc('mesas_para_pedir').then(({ data }) => setMesasLibres((data as { numero: number; zona: string | null }[]) ?? [])) }}
           donde={donde} setDonde={setDonde} nombre={nombreBarra} setNombre={setNombreBarra} />}

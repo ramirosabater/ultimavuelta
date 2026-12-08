@@ -57,4 +57,11 @@ export function estimarTotal(lineas: { id: number; n: number; precio: number }[]
   return { total: total - regalo, regalo }
 }
 
+/** 2x1 / 3x2: lo que se carga es lo que se PAGA; los de regalo se suman solos.
+ *  2x1: piden 1 → salen 2. 3x2: piden 2 → salen 3. Devuelve cuántos salen en total. */
+export function conRegalo(id: number, pagan: number, vivas: PromosVivas) {
+  const x = !esCombo(id) ? vivas.nxm[String(id)] : undefined
+  return x ? pagan + Math.floor(pagan / x.m) * (x.n - x.m) : pagan
+}
+
 export const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
