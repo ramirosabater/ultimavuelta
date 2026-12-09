@@ -68,10 +68,15 @@ const LucesM = memo(Luces)
 
 /** Si la descripción ofrece elegir ("fritas u horneadas", "de carne o de pollo"), las opciones para tocar */
 function opcionesDe(desc?: string | null): string[] {
-  const m = (desc ?? '').match(/([a-záéíóúñ]+)\s+(?:u|o)\s+([a-záéíóúñ]+)\s*$/i)
-  if (!m) return []
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()
-  return [cap(m[1]), cap(m[2])]
+  const t = (desc ?? '').trim().replace(/[.!]+$/, '')
+  // Lista al final: "Con frutos rojos, pomelo, limón o pepino" / "Elegí: A, B o C"
+  const cola = t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t.replace(/^.*\bcon\s+/i, '')
+  const l = cola.match(/^\s*((?:[a-záéíóúñ]+(?: [a-záéíóúñ]+){0,2},\s*)+[a-záéíóúñ]+(?: [a-záéíóúñ]+){0,2})\s+(?:u|o)\s+([a-záéíóúñ]+(?: [a-záéíóúñ]+){0,2})\s*$/i)
+  if (l) return [...l[1].split(/,\s*/), l[2]].map((x) => cap(x.trim())).filter(Boolean)
+  // Dos opciones: "fritas u horneadas"
+  const m = t.match(/([a-záéíóúñ]+)\s+(?:u|o)\s+([a-záéíóúñ]+)\s*$/i)
+  return m ? [cap(m[1]), cap(m[2])] : []
 }
 
 const ESTADO = { esperando: 'Esperando al mozo', recibido: 'Recibido', preparando: 'Preparándose', listo: '¡Listo! Ya te lo llevan', entregado: 'Entregado' }
