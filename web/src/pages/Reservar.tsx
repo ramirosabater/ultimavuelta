@@ -120,7 +120,7 @@ function NuevaReserva() {
       <label className="campo">Aclaración (opcional)<input id="res-nota" maxLength={200} placeholder="Cumpleaños, silla para bebé, afuera…" value={nota} onChange={(e) => setNota(e.target.value)} /></label>
     </section>}
 
-    <footer className="pub-fin"><div className="label">En pista</div><Grilla /><a className="pub-credito" href="https://floweritt.netlify.app/" target="_blank" rel="noopener">Carta y sistema desarrollados por <b>FloWer</b> · Consultoría de tecnología para pymes</a></footer>
+    <footer className="pub-fin"><div className="label">En pista</div><Grilla /><a className="pub-credito" href="https://floweritt.netlify.app/" target="_blank" rel="noopener"><span className="pc-de">Carta y sistema desarrollados por</span><span className="pc-marca">FloWer</span><span className="pc-bajada">Consultoría de tecnología para pymes →</span></a></footer>
     <div style={{ height: 110 }} />
     <div className="pub-pie">
       <button className="btn pri grow" disabled={!h || ocupado} onClick={reservar}>
@@ -177,7 +177,7 @@ function VerReserva({ codigo }: { codigo: string }) {
       </>}
       <Link className="btn ghost" to="/reservar">Hacer otra reserva</Link>
     </div>
-    <footer className="pub-fin"><div className="label">En pista</div><Grilla /><a className="pub-credito" href="https://floweritt.netlify.app/" target="_blank" rel="noopener">Carta y sistema desarrollados por <b>FloWer</b> · Consultoría de tecnología para pymes</a></footer>
+    <footer className="pub-fin"><div className="label">En pista</div><Grilla /><a className="pub-credito" href="https://floweritt.netlify.app/" target="_blank" rel="noopener"><span className="pc-de">Carta y sistema desarrollados por</span><span className="pc-marca">FloWer</span><span className="pc-bajada">Consultoría de tecnología para pymes →</span></a></footer>
     {msj && <div className="toast" role="status">{msj}</div>}
   </div>
 }
