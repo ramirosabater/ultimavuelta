@@ -205,7 +205,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
       </div>)}
     </section>)}
     <p className="mv-lema">Que la noche nos encuentre dando vueltas…</p>
-    <footer className="pub-fin"><div className="label">En pista</div><Grilla /></footer>
+    <footer className="pub-fin"><div className="label">En pista</div><Grilla />
+      <a className="pub-credito" id="pub-credito" href="https://floweritt.netlify.app/" target="_blank" rel="noopener">Carta y sistema desarrollados por <b>FloWer</b> · Consultoría de tecnología para pymes</a></footer>
     {ver ? <><div style={{ height: 110 }} />{cuantos > 0 && pedible && <div className="pub-pie"><button className="btn pri grow" id="pub-ver-pedido" onClick={() => setVerCarrito(true)}>Ver pedido · {cuantos} · {plata(total)}</button></div>}</> : <><div style={{ height: 110 }} />
     <div className="pub-pie">
       <button className="btn" onClick={() => llamar()} disabled={c.llamado}>{c.llamado ? (pedible ? 'El mozo ya viene' : 'La moza ya viene') : (pedible ? 'Llamar al mozo' : 'Llamar a la moza')}</button>
