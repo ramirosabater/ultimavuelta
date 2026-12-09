@@ -5,6 +5,7 @@ import { hhmm, plata } from '../lib/formato'
 import { NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
 import '../carta-qr.css'
+import { temporada } from '../lib/temporada'
 import { conRegalo, esCombo, estimarTotal, etiquetaPromo, idCombo, usePromos } from '../lib/promos'
 
 interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null
@@ -37,15 +38,32 @@ function agrupar(ps: Prod[]): Fila[] {
 }
 const grad = (n: number) => `${String(Number(n)).replace('.', ',')}% ABV`
 
-function Luces() {
+// En Navidad, las lamparitas de colores
+const COLORES_NAVIDAD = ['#ff3b3b', '#3ddc5a', '#ffd23f', '#4aa8ff']
+function Luces({ navidad = false }: { navidad?: boolean }) {
   const xs = [30, 110, 190, 270, 350, 430, 510, 590]
   const y = (x: number) => 8 + 22 * Math.sin((Math.PI * x) / 620)
   return <svg className="mv-luces" viewBox="0 0 620 46" preserveAspectRatio="none" aria-hidden="true">
-    <defs><radialGradient id="mv-halo"><stop offset="0" stopColor="rgb(255 196 92)" stopOpacity=".9" /><stop offset=".45" stopColor="rgb(255 170 60)" stopOpacity=".35" /><stop offset="1" stopColor="rgb(255 170 60)" stopOpacity="0" /></radialGradient></defs>
+    <defs><radialGradient id="mv-halo"><stop offset="0" stopColor="rgb(255 196 92)" stopOpacity=".9" /><stop offset=".45" stopColor="rgb(255 170 60)" stopOpacity=".35" /><stop offset="1" stopColor="rgb(255 170 60)" stopOpacity="0" /></radialGradient>
+      {navidad && COLORES_NAVIDAD.map((c, i) => <radialGradient key={c} id={`mv-halo-${i}`}><stop offset="0" stopColor={c} stopOpacity=".9" /><stop offset=".45" stopColor={c} stopOpacity=".35" /><stop offset="1" stopColor={c} stopOpacity="0" /></radialGradient>)}</defs>
     <path className="cable" d="M0 6 Q310 52 620 6" />
-    {xs.map((x) => <g key={x}><ellipse className="halo" cx={x} cy={y(x) + 12} rx="20" ry="22" /><rect className="rosca" x={x - 3} y={y(x) + 2} width="6" height="5" rx="1" /><ellipse className="foco" cx={x} cy={y(x) + 12} rx="5.5" ry="7" /></g>)}
+    {xs.map((x, i) => <g key={x}><ellipse className="halo" cx={x} cy={y(x) + 12} rx="20" ry="22" style={navidad ? { fill: `url(#mv-halo-${i % 4})` } : undefined} /><rect className="rosca" x={x - 3} y={y(x) + 2} width="6" height="5" rx="1" /><ellipse className="foco" cx={x} cy={y(x) + 12} rx="5.5" ry="7" style={navidad ? { fill: COLORES_NAVIDAD[i % 4] } : undefined} /></g>)}
   </svg>
 }
+
+/** Nieve que cae despacio (solo decorativa; no tapa los toques y se apaga si el celu pide menos movimiento) */
+const COPOS = Array.from({ length: 26 }, (_, i) => ({ left: (i * 37) % 100, tam: 3 + ((i * 7) % 5), dur: 9 + ((i * 13) % 9), retraso: -((i * 17) % 18), deriva: ((i % 3) - 1) * 18 }))
+const Nieve = memo(function Nieve() {
+  return <div className="nav-nieve" aria-hidden="true">{COPOS.map((c, i) => <span key={i} style={{ left: `${c.left}%`, width: c.tam, height: c.tam, animationDuration: `${c.dur}s`, animationDelay: `${c.retraso}s`, ['--deriva' as string]: `${c.deriva}px` }} />)}</div>
+})
+
+/** Gorro de Papá Noel para el título */
+const Gorro = () => <svg className="nav-gorro" viewBox="0 0 64 56" aria-hidden="true">
+  <path d="M8 44 C14 20 30 6 50 10 C44 16 46 26 52 34 L56 44 Z" fill="#d7262b" stroke="#2a0d08" strokeWidth="2" strokeLinejoin="round" />
+  <path d="M50 10 C58 12 60 22 58 30" fill="none" stroke="#2a0d08" strokeWidth="2" />
+  <circle cx="58" cy="32" r="5.5" fill="#fffaf0" stroke="#2a0d08" strokeWidth="2" />
+  <rect x="3" y="40" width="58" height="12" rx="6" fill="#fffaf0" stroke="#2a0d08" strokeWidth="2" />
+</svg>
 
 /** Las solapas de categorías. Tienen su propio estado para que, al desplazarse, se redibujen solo ellas y no toda la carta. */
 function Solapas({ nombres }: { nombres: string[] }) {
@@ -65,6 +83,7 @@ function Solapas({ nombres }: { nombres: string[] }) {
   return <nav className="pub-cats" ref={navRef}>{nombres.map((k, i) => <button key={k} aria-pressed={cat === i} onClick={() => { setCat(i); document.getElementById(`cat-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{k}</button>)}</nav>
 }
 const LucesM = memo(Luces)
+const NAVIDAD = temporada() === 'navidad'
 
 /** Si la descripción ofrece elegir ("fritas u horneadas", "de carne o de pollo"), las opciones para tocar */
 function opcionesDe(desc?: string | null): string[] {
@@ -159,9 +178,9 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
 
   const cabeza = (mesa?: number | null, bajada?: string) => <>
     <span className="mv-bandera izq" aria-hidden="true" /><span className="mv-bandera der" aria-hidden="true" />
-    <LucesM />
+    <LucesM navidad={NAVIDAD} />
     <div className="pub-cab">
-      <h1 className="mv-titulo">{c?.local || NOMBRE}</h1>
+      <h1 className="mv-titulo">{NAVIDAD ? <span className="nav-con-gorro"><Gorro />{c?.local || NOMBRE}</span> : c?.local || NOMBRE}</h1>
       <span className="mv-firma">La carta</span>
       {bajada && <small className="mv-bajada">{bajada}</small>}
       {c?.nombre_cuenta ? <span className="pub-mesa mv-tag mv-mesa"><span>Barra · {c.nombre_cuenta}</span></span>
@@ -178,8 +197,9 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     return n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
       : <button className={`pub-add${chico ? ' chico' : ''}`} aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button> }
 
-  return <div className="madera"><div className="pub">
+  return <div className={`madera${NAVIDAD ? ' navidad' : ''}`}>{NAVIDAD && <Nieve />}<div className="pub">
     {cabeza(c.mesa, c.bajada)}
+    {NAVIDAD && <div className="nav-cartel" id="nav-cartel"><span aria-hidden="true">🎄</span> ¡Felices fiestas! <span aria-hidden="true">🥂</span></div>}
     {activos.length > 0 && <section className="pub-pedidos">{activos.map((p) => <div key={p.id} className={`pub-ped ${p.estado}`}>
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
