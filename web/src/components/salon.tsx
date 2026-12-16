@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { CadaUno, PartesIguales, imprimirPartes, type Parte } from './dividir'
 import { CC, ElegirCliente } from './clienteCC'
 import { NOMBRE } from '../lib/marca'
+import { avisarChichito } from '../lib/chichito'
 import { conRegalo, esCombo, estimarTotal, idCombo, usePromos } from '../lib/promos'
 
 /** La carta para cargar pedidos (solo lo activo) */
@@ -148,7 +149,7 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
       if (c) setReceptor((r) => (r.receptor || r.doc_nro ? r : { ...r, receptor: c.nombre, doc_nro: c.documento ?? '' }))
     })
   }, [cliente])
-  const [aCuenta, setACuenta] = useState<{ cliente: string; saldo: number; a_cuenta: number } | null>(null)
+  const [aCuenta, setACuenta] = useState<{ cliente: string; saldo: number; a_cuenta: number; prepago?: boolean; aviso?: number | null } | null>(null)
   const { correr, ocupado } = useAccion()
   const agrupados = useMemo(() => {
     const m = new Map<string, ItemVista>()
@@ -204,7 +205,10 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
       <div className="label">Ticket</div>
       <button className="btn pri" id="c-ticket" onClick={() => imprimirTicket(cobrado.id).catch((e) => setErrFactura(e instanceof Error ? e.message : String(e)))}>🧾 Imprimir ticket</button>
       <small className="muted">Comprobante para el cliente (no es factura).</small>
-      {aCuenta && <div className="aviso ok" id="c-acuenta">Se cargaron <b>{plata(Number(aCuenta.a_cuenta))}</b> a la cuenta corriente de <b>{aCuenta.cliente}</b>. Ahora debe <b>{plata(Number(aCuenta.saldo))}</b>.</div>}
+      {aCuenta && (aCuenta.prepago
+        ? <div className={`aviso ${-Number(aCuenta.saldo) <= Number(aCuenta.aviso ?? 0) + 0.5 ? 'warn' : 'ok'}`} id="c-acuenta">Se descontaron <b>{plata(Number(aCuenta.a_cuenta))}</b> del saldo de <b>{aCuenta.cliente}</b>. Le quedan <b>{plata(Math.max(0, -Number(aCuenta.saldo)))}</b> a favor.
+            {-Number(aCuenta.saldo) <= Number(aCuenta.aviso ?? 0) + 0.5 && <b> {-Number(aCuenta.saldo) <= 0.5 ? 'Se quedó sin saldo' : 'Le queda poco'}: avisale que cargue más.</b>}</div>
+        : <div className="aviso ok" id="c-acuenta">Se cargaron <b>{plata(Number(aCuenta.a_cuenta))}</b> a la cuenta corriente de <b>{aCuenta.cliente}</b>. Ahora debe <b>{plata(Number(aCuenta.saldo))}</b>.</div>)}
       {partesCobradas && <>
         <button className="btn" id="c-partes" onClick={() => { setErrPartes(''); try { imprimirPartes(partesCobradas, { local: NOMBRE, mesa: etiquetaMesa(mesa), ticket: cobrado.id }) } catch (e) { setErrPartes(e instanceof Error ? e.message : String(e)) } }}>🧾 Imprimir la parte de cada uno</button>
         <ul className="div-resumen">{partesCobradas.map((p, i) => <li key={i}><span className="grow">{p.nombre}</span><span className="muted">{p.medio}</span><b className="mono">{plata(p.monto)}</b></li>)}</ul>
@@ -238,7 +242,8 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
           return
         }
         if (!(await correr(async () => {
-          if (montoCC > 0) { const r = await rpc<{ id: number; total: number; cliente: string; saldo: number; a_cuenta: number }>('cobrar_a_cuenta', { p_mesa: args.p_mesa, p_cliente: cliente, p_descuento: args.p_descuento, p_propina: args.p_propina, p_pagos: args.p_pagos }); t = r; setACuenta(r) }
+          if (montoCC > 0) { const r = await rpc<{ id: number; total: number; cliente: string; saldo: number; a_cuenta: number; prepago?: boolean; aviso?: number | null }>('cobrar_a_cuenta', { p_mesa: args.p_mesa, p_cliente: cliente, p_descuento: args.p_descuento, p_propina: args.p_propina, p_pagos: args.p_pagos }); t = r; setACuenta(r)
+            if (r.prepago && -Number(r.saldo) <= Number(r.aviso ?? 0) + 0.5) avisarChichito({ titulo: `💳 ${r.cliente}: ${-Number(r.saldo) <= 0.5 ? 'se quedó sin saldo' : 'le queda poco saldo'}`, texto: `Le quedan ${plata(Math.max(0, -Number(r.saldo)))} a favor. Avisale que cargue más.`, dice: `${r.cliente} ${-Number(r.saldo) <= 0.5 ? 'se quedó sin saldo' : 'se está quedando sin saldo'}` }) }
           else t = await rpc<{ id: number; total: number }>('cobrar_mesa', args)
         }, `Cobrado ${plata(aCobrar)} · ${como}`))) return
         if (facturable && !facturar && t) await rpc('ticket_sin_factura', { p_ticket: (t as { id: number }).id, p_valor: true }).catch(() => {})
@@ -299,7 +304,8 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
           {Math.abs(falta) < 1 ? <Pill tono="ok">Completo</Pill> : falta > 0 ? <Pill tono="warn">Falta {plata(falta)}</Pill> : <Pill tono="crit">Sobra {plata(-falta)}</Pill>}
         </div>
       </div>}
-    {montoCC > 0 && <ElegirCliente valor={cliente} onCambio={setCliente} aCargar={montoCC} />}
+    {montoCC > 0 && <ElegirCliente valor={cliente} onCambio={setCliente} aCargar={montoCC}
+      onRepartir={dividida ? undefined : (aFavor) => { const otro = lista.find((m) => m.nombre !== CC)?.nombre ?? CC; setPagos([{ medio: CC, monto: String(aFavor) }, { medio: otro, monto: String(Math.round((aCobrar - aFavor) * 100) / 100) }]) }} />}
     {d > 0 && !parte && <div className="muted">Descuento: −{plata(sub - total - pagado)}</div>}
     <div className="campo" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
       <span>Factura ARCA {facturable && fac.datos!.ambiente === 'homologacion' && <span className="pill">modo prueba</span>}</span>

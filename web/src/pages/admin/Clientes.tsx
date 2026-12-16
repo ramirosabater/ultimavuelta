@@ -7,7 +7,9 @@ import { SubNavAdmin } from './nav'
 import { Cabeza, Modal, Pill, useAccion } from '../../components/ui'
 import { CC } from '../../components/clienteCC'
 
-interface Cliente { id: number; nombre: string; telefono: string | null; documento: string | null; notas: string | null; limite: number | null; activo: boolean; saldo: number; ultimo: string | null }
+interface Cliente { id: number; nombre: string; telefono: string | null; documento: string | null; notas: string | null; limite: number | null; activo: boolean; saldo: number; ultimo: string | null; prepago?: boolean; aviso?: number | null }
+// Prepago con poco saldo: le queda menos del aviso
+const pocoSaldo = (c: Cliente) => !!c.prepago && c.activo && -Number(c.saldo) <= Number(c.aviso ?? 0) + 0.5
 interface Mov { id: number; tipo: 'consumo' | 'pago' | 'ajuste'; monto: number; ticket_id: number | null; medio: string | null; jornada: string; fecha: string; nota: string | null }
 
 const deuda = (s: number) => (s > 0.5 ? <b className="mono" style={{ color: 'var(--crit)' }}>{plata(s)}</b> : s < -0.5 ? <span className="mono" style={{ color: 'var(--ok)' }}>{plata(-s)} a favor</span> : <span className="muted">al día</span>)
@@ -40,6 +42,7 @@ export default function Clientes() {
 
   return <>
     <Cabeza etiqueta="Administración" titulo="Clientes"><Pill tono={totalDeuda > 0 ? 'warn' : 'ok'}>Te deben {plata(totalDeuda)}{deudores ? ` · ${deudores} cliente${deudores > 1 ? 's' : ''}` : ''}</Pill>
+      {clientes.filter(pocoSaldo).length > 0 && <Pill tono="crit">💳 {clientes.filter(pocoSaldo).length} prepago sin saldo o con poco</Pill>}
       <button className="btn pri" id="cl-nuevo" onClick={() => setEditar('nuevo')}>＋ Nuevo cliente</button></Cabeza>
     <SubNavAdmin />
     <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>Los clientes con cuenta corriente. Al cobrar una mesa, elegí el medio <b>Cuenta corriente</b> y el cliente: queda anotado acá. Cuando paga, tocá <b>Anotar pago</b>: la plata entra en la caja o en la cuenta de ese medio.</p>
@@ -51,10 +54,10 @@ export default function Clientes() {
     {!clientes.length ? <div className="panel vacio" style={{ padding: 20 }}>Todavía no hay clientes. Tocá <b>＋ Nuevo cliente</b> para dar de alta el primero.</div>
       : <div className="tbl-wrap"><table id="cl-tabla"><thead><tr><th>Cliente</th><th>Teléfono</th><th className="r">Saldo</th><th className="r">Límite</th><th>Último movimiento</th></tr></thead><tbody>
         {lista.map((c) => <tr key={c.id} className={`clic${c.activo ? '' : ' muted'}`} onClick={() => setVer(c.id)}>
-          <td><b>{c.nombre}</b>{!c.activo && <> <Pill>Pausado</Pill></>}{c.documento && <small className="muted"> · {c.documento}</small>}</td>
+          <td><b>{c.nombre}</b>{!c.activo && <> <Pill>Pausado</Pill></>}{c.prepago && <> <Pill tono={pocoSaldo(c) ? 'crit' : 'acc'}>{pocoSaldo(c) ? (-Number(c.saldo) <= 0.5 ? 'Prepago · sin saldo' : 'Prepago · le queda poco') : 'Prepago'}</Pill></>}{c.documento && <small className="muted"> · {c.documento}</small>}</td>
           <td>{c.telefono || <span className="muted">—</span>}</td>
           <td className="r">{deuda(Number(c.saldo))}</td>
-          <td className="r mono">{c.limite != null ? plata(Number(c.limite)) : <span className="muted">sin límite</span>}</td>
+          <td className="r mono">{c.prepago ? <span className="muted">avisa a {plata(Number(c.aviso ?? 0))}</span> : c.limite != null ? plata(Number(c.limite)) : <span className="muted">sin límite</span>}</td>
           <td className="muted">{c.ultimo ? fechaCorta(c.ultimo.slice(0, 10)) : '—'}</td>
         </tr>)}
         {!lista.length && <tr><td colSpan={5} className="muted">Nadie con esos filtros.</td></tr>}
@@ -76,7 +79,7 @@ function DetalleCliente({ c, medios, onCerrar, onEditar, onCambio }: { c: Client
     <div className="cl-cab">
       <div><div className="label">Saldo</div><div style={{ fontSize: 24 }}>{deuda(saldo)}</div></div>
       <div className="muted" style={{ fontSize: 13 }}>{c.telefono && <div>📞 {c.telefono}</div>}{c.documento && <div>DNI/CUIT {c.documento}</div>}
-        <div>{c.limite != null ? `Límite ${plata(Number(c.limite))}` : 'Sin límite'}</div></div>
+        <div>{c.prepago ? `Prepago · avisa cuando le quedan menos de ${plata(Number(c.aviso ?? 0))}` : c.limite != null ? `Límite ${plata(Number(c.limite))}` : 'Sin límite'}</div></div>
     </div>
     {c.notas && <div className="notice" style={{ fontSize: 13 }}>{c.notas}</div>}
     {accion === 'pago' && <AnotarPago c={c} medios={medios} onCerrar={() => setAccion(null)} onListo={() => { setAccion(null); onCambio() }} />}
@@ -136,11 +139,13 @@ function Ajuste({ c, onCerrar, onListo }: { c: Cliente; onCerrar: () => void; on
 }
 
 function EditarCliente({ c, onCerrar, onListo }: { c: Cliente | null; onCerrar: () => void; onListo: (id?: number) => void }) {
-  const [f, setF] = useState({ nombre: c?.nombre ?? '', telefono: c?.telefono ?? '', documento: c?.documento ?? '', notas: c?.notas ?? '', limite: c?.limite != null ? String(c.limite) : '' })
+  const [f, setF] = useState({ nombre: c?.nombre ?? '', telefono: c?.telefono ?? '', documento: c?.documento ?? '', notas: c?.notas ?? '', limite: c?.limite != null ? String(c.limite) : '',
+    prepago: !!c?.prepago, aviso: c?.aviso != null ? String(Number(c.aviso)) : '10000' })
   const { correr, ocupado } = useAccion()
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const set = (k: 'nombre' | 'telefono' | 'documento' | 'notas' | 'limite' | 'aviso') => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   async function guardar() {
-    const fila = { nombre: f.nombre.trim(), telefono: f.telefono.trim() || null, documento: f.documento.trim() || null, notas: f.notas.trim() || null, limite: f.limite.trim() === '' ? null : Number(f.limite) }
+    const fila = { nombre: f.nombre.trim(), telefono: f.telefono.trim() || null, documento: f.documento.trim() || null, notas: f.notas.trim() || null,
+      limite: f.prepago ? 0 : f.limite.trim() === '' ? null : Number(f.limite), prepago: f.prepago, aviso: f.prepago ? Math.max(0, Number(f.aviso) || 0) : null }
     let id: number | undefined
     if (await correr(async () => {
       const r = c ? await supabase.from('clientes').update(fila).eq('id', c.id).select('id').single() : await supabase.from('clientes').insert(fila).select('id').single()
@@ -159,8 +164,12 @@ function EditarCliente({ c, onCerrar, onListo }: { c: Cliente | null; onCerrar: 
       <label className="campo">Teléfono<input id="ce-tel" maxLength={30} inputMode="tel" value={f.telefono} onChange={set('telefono')} /></label>
       <label className="campo">DNI o CUIT (opcional)<input id="ce-doc" maxLength={20} value={f.documento} onChange={set('documento')} /></label>
     </div>
-    <label className="campo">Límite de deuda (opcional)<input id="ce-limite" type="number" min={0} inputMode="decimal" value={f.limite} onChange={set('limite')} placeholder="Sin límite" />
-      <small className="muted">Si lo pasaría, la app no deja cargarle más a la cuenta.</small></label>
+    <label className="check" style={{ alignItems: 'flex-start', gap: 8, margin: '4px 0 10px' }}><input type="checkbox" id="ce-prepago" checked={f.prepago} onChange={(e) => setF({ ...f, prepago: e.target.checked })} />
+      <span><b>Paga por adelantado (prepago)</b><br /><small className="muted">Deja plata (con «Anotar pago») y consume de ahí. No puede quedar debiendo: si no le alcanza, el resto se cobra con otro medio.</small></span></label>
+    {f.prepago ? <label className="campo">Avisar cuando le queden menos de<input id="ce-aviso" type="number" min={0} inputMode="decimal" value={f.aviso} onChange={set('aviso')} placeholder="$" />
+        <small className="muted">Al cobrarle, si le queda menos de esto (o se queda en 0), la app avisa para que le pidan que cargue más.</small></label>
+      : <label className="campo">Límite de deuda (opcional)<input id="ce-limite" type="number" min={0} inputMode="decimal" value={f.limite} onChange={set('limite')} placeholder="Sin límite" />
+      <small className="muted">Si lo pasaría, la app no deja cargarle más a la cuenta.</small></label>}
     <label className="campo">Notas (opcional)<textarea id="ce-notas" maxLength={300} rows={2} value={f.notas} onChange={set('notas')} placeholder="Ej.: paga a fin de mes" /></label>
   </Modal>
 }

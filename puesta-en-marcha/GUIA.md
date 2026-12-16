@@ -108,6 +108,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `36-cambiar-medio.sql` | Cambiar el medio de pago de un cobro desde Caja o desde Facturas pendientes (ej.: el débito no pasó y pagaron en efectivo). Se puede pegar más de una vez |
 | `37-paquete-evento.sql` | Paquete del evento: productos de la carta, artículos del stock o nuevos, con costo (opcional como gasto) y precio; sale del saldo y descuenta stock al cerrar. Se puede pegar más de una vez |
 | `38-eventos-presupuesto.sql` | Eventos armados desde el presupuesto: ficha (invitados, fecha, salón, horario, celíacos, vegetarianos, show), conceptos por persona / fijos / a consumo, menú y condiciones; presupuesto en PDF. Se puede pegar más de una vez |
+| `39-clientes-prepago.sql` | Clientes de cuenta corriente con prepago: dejan plata y consumen de ahí; no pueden quedar debiendo y la app avisa cuando les queda poco o se quedan sin saldo. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.
