@@ -163,8 +163,8 @@ function MesasEvento({ e, onCerrar, onListo }: { e: Evento; onCerrar: () => void
 }
 
 /** El paquete del evento: productos de la carta, artículos del stock o cosas nuevas, con lo que le sale al bar y lo que se les cobra */
-interface FilaPaq { key: string; id?: number; producto_id: number | null; insumo_id: number | null; nombre: string; unidad: string; nuevo: boolean; cantidad: string; costo: string; precio: string; gasto: boolean }
-const UNIDADES = ['u.', 'kg', 'L', 'ml', 'g', 'docena', 'hora', 'servicio']
+interface FilaPaq { key: string; id?: number; producto_id: number | null; insumo_id: number | null; nombre: string; unidad: string; nuevo: boolean; concepto?: boolean; cantidad: string; costo: string; precio: string; gasto: boolean }
+const UNIDADES = ['u.', 'persona', 'kg', 'L', 'ml', 'g', 'docena', 'hora', 'servicio']
 let claves = 0
 
 function Paquete({ e, nuevo, onCerrar, onListo }: { e: Evento; nuevo?: boolean; onCerrar: () => void; onListo: (precio: number) => void }) {
@@ -177,12 +177,13 @@ function Paquete({ e, nuevo, onCerrar, onListo }: { e: Evento; nuevo?: boolean; 
     return { prods, ins, rec }
   })
   const [filas, setFilas] = useState<FilaPaq[]>(() => (e.items ?? []).map((i: EventoItem) => ({ key: `k${claves++}`, id: i.id, producto_id: i.producto_id, insumo_id: i.insumo_id, nombre: i.nombre, unidad: i.unidad,
-    nuevo: false, cantidad: String(Number(i.cantidad)), costo: String(Number(i.costo_unit)), precio: String(Number(i.precio_unit)), gasto: i.gasto })))
+    nuevo: false, concepto: !i.producto_id && !i.insumo_id, cantidad: String(Number(i.cantidad)), costo: String(Number(i.costo_unit)), precio: String(Number(i.precio_unit)), gasto: i.gasto })))
   const { correr, ocupado } = useAccion()
   const costoProd = useMemo(() => (id: number) => { const r = (base.datos?.rec ?? []).filter((x) => x.producto_id === id); return r.length ? Math.round(costoPorcion(r, base.datos!.ins)) : 0 }, [base.datos])
   const set = (k: string, c: Partial<FilaPaq>) => setFilas((fs) => fs.map((f) => f.key === k ? { ...f, ...c } : f))
   function agregar(v: string) {
     if (!v || !base.datos) return
+    if (v === 'concepto') { setFilas((fs) => [...fs, { key: `k${claves++}`, producto_id: null, insumo_id: null, nombre: '', unidad: 'persona', nuevo: false, concepto: true, cantidad: '1', costo: '', precio: '', gasto: false }]); return }
     if (v === 'nuevo') { setFilas((fs) => [...fs, { key: `k${claves++}`, producto_id: null, insumo_id: null, nombre: '', unidad: 'u.', nuevo: true, cantidad: '1', costo: '', precio: '', gasto: true }]); return }
     const id = Number(v.slice(1))
     if (v[0] === 'p') { const p = base.datos.prods.find((x) => x.id === id)!; setFilas((fs) => [...fs, { key: `k${claves++}`, producto_id: id, insumo_id: null, nombre: p.nombre, unidad: 'u.', nuevo: false, cantidad: '1', costo: String(costoProd(id)), precio: String(Number(p.precio)), gasto: false }]) }
@@ -190,9 +191,9 @@ function Paquete({ e, nuevo, onCerrar, onListo }: { e: Evento; nuevo?: boolean; 
   }
   const n = (x: string) => Number(String(x).replace(',', '.')) || 0
   const totC = filas.reduce((s, f) => s + n(f.cantidad) * n(f.costo), 0), totP = filas.reduce((s, f) => s + n(f.cantidad) * n(f.precio), 0)
-  const mal = filas.some((f) => !(n(f.cantidad) > 0) || (f.nuevo && f.nombre.trim().length < 2))
+  const mal = filas.some((f) => !(n(f.cantidad) > 0) || ((f.nuevo || f.concepto) && f.nombre.trim().length < 2))
   async function guardar() {
-    const items = filas.map((f) => ({ id: f.id ?? null, producto_id: f.producto_id, insumo_id: f.insumo_id, nuevo: f.nuevo ? { nombre: f.nombre.trim(), unidad: f.unidad } : null,
+    const items = filas.map((f) => ({ id: f.id ?? null, producto_id: f.producto_id, insumo_id: f.insumo_id, nuevo: f.nuevo ? { nombre: f.nombre.trim(), unidad: f.unidad } : null, concepto: !!f.concepto, nombre: f.nombre.trim(), unidad: f.unidad,
       cantidad: n(f.cantidad), costo_unit: n(f.costo), precio_unit: n(f.precio), gasto: f.gasto }))
     if (await correr(() => rpc('guardar_paquete_evento', { p_evento: e.id, p_items: items }), 'Paquete guardado')) onListo(totP)
   }
@@ -204,6 +205,7 @@ function Paquete({ e, nuevo, onCerrar, onListo }: { e: Evento; nuevo?: boolean; 
     {!base.datos ? <p className="cargando">Cargando…</p> : <>
       <select id="paq-agregar" value="" onChange={(x) => agregar(x.target.value)} style={{ marginBottom: 10, maxWidth: 420 }}>
         <option value="">＋ Agregar…</option>
+        <option value="concepto">📝 Concepto del presupuesto (sin stock): recepción, plato principal…</option>
         <option value="nuevo">✏️ Artículo nuevo (queda en Stock)</option>
         <optgroup label="Productos de la carta">{base.datos.prods.map((p) => <option key={p.id} value={`p${p.id}`}>{p.nombre} · {plata(p.precio)}</option>)}</optgroup>
         <optgroup label="Artículos del stock">{base.datos.ins.map((i) => <option key={i.id} value={`i${i.id}`}>{i.nombre} ({i.unidad})</option>)}</optgroup>
@@ -211,7 +213,7 @@ function Paquete({ e, nuevo, onCerrar, onListo }: { e: Evento; nuevo?: boolean; 
       {!filas.length ? <Vacio>Todavía no hay nada en el paquete.</Vacio> : <div className="tabla-wrap"><table className="tabla ev-paq">
         <thead><tr><th>Qué</th><th className="num">Cantidad</th><th className="num">Me sale c/u</th><th className="num">Les sale c/u</th><th className="num">Total</th><th>Gasto</th><th /></tr></thead>
         <tbody>{filas.map((f) => <tr key={f.key}>
-          <td>{f.nuevo ? <div className="fila" style={{ gap: 4 }}><input aria-label="Nombre del artículo nuevo" placeholder="Ej.: Torta, DJ, globos" maxLength={80} value={f.nombre} onChange={(x) => set(f.key, { nombre: x.target.value })} style={{ minWidth: 140 }} />
+          <td>{f.nuevo || f.concepto ? <div className="fila" style={{ gap: 4 }}><input aria-label={f.concepto ? 'Concepto' : 'Nombre del artículo nuevo'} placeholder={f.concepto ? 'Ej.: Recepción de bienvenida' : 'Ej.: Torta, DJ, globos'} maxLength={80} value={f.nombre} onChange={(x) => set(f.key, { nombre: x.target.value })} style={{ minWidth: 140 }} />
               <select aria-label="Unidad" value={f.unidad} onChange={(x) => set(f.key, { unidad: x.target.value })}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select></div>
             : <><b>{f.nombre}</b><small className="muted"> {f.producto_id ? '· carta' : `· stock (${f.unidad})`}</small></>}</td>
           <td className="num"><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Cantidad de ${f.nombre}`} value={f.cantidad} onChange={(x) => set(f.key, { cantidad: x.target.value })} style={{ width: 80 }} /></td>

@@ -6129,7 +6129,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Guardar el paquete entero (lo que viene reemplaza lo que había). Ítem:
---   {id?, producto_id? | insumo_id? | nuevo: {nombre, unidad}, cantidad, costo_unit, precio_unit, gasto: bool}
+--   {id?, producto_id? | insumo_id? | nuevo: {nombre, unidad} | concepto: true + nombre + unidad, cantidad, costo_unit, precio_unit, gasto: bool}
 create or replace function guardar_paquete_evento(p_evento bigint, p_items jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare e eventos; x jsonb; v_id bigint; v_ins bigint; v_prod bigint; v_nombre text; v_unidad text; v_q numeric; v_c numeric; v_p numeric;
@@ -6153,6 +6153,11 @@ begin
     elsif v_ins is not null then
       select nombre, unidad into v_nombre, v_unidad from insumos where id = v_ins;
       perform exigir(v_nombre is not null, 'Uno de los artículos ya no existe.');
+    elsif coalesce((x->>'concepto')::boolean, false) then
+      -- Concepto del presupuesto (ej.: "Recepción de bienvenida", "Plato principal"): solo en el evento, sin stock
+      v_nombre := trim(coalesce(x->>'nombre', ''));
+      v_unidad := coalesce(nullif(trim(coalesce(x->>'unidad', '')), ''), 'u.');
+      perform exigir(length(v_nombre) between 2 and 80, 'Poné el nombre del concepto.');
     else
       -- Nuevo: queda como artículo del stock (o se usa el que ya existe con ese nombre)
       v_nombre := trim(coalesce(x->'nuevo'->>'nombre', x->>'nombre', ''));
