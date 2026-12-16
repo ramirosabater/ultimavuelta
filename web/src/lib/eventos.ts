@@ -5,12 +5,15 @@ import { plata } from './formato'
 
 /** Eventos con saldo cargado: el organizador deja una plata y las mesas del evento consumen de ahí. */
 export interface EventoMesa { id: number; nombre: string; estado: string }
-export interface EventoItem { id: number; producto_id: number | null; insumo_id: number | null; nombre: string; unidad: string; cantidad: number; costo_unit: number; precio_unit: number; gasto: boolean; gasto_id: number | null }
+export type TipoConcepto = 'persona' | 'fijo' | 'consumo'
+export interface EventoItem { id: number; producto_id: number | null; insumo_id: number | null; nombre: string; unidad: string; cantidad: number; tipo: TipoConcepto; consumido: number | null; costo_unit: number; precio_unit: number; gasto: boolean; gasto_id: number | null }
 export interface Evento {
   id: number; nombre: string; organizador: string | null; telefono: string | null; nota: string | null; fecha: string
   estado: 'abierto' | 'cerrado'; creado: string; sobrante: number | null
   depositado: number; cobrado: number; abierto: number; disponible: number; saldo: number
   paquete: number; paquete_costo: number; items: EventoItem[]
+  invitados: number | null; sector: string | null; horario: string | null; celiacos: string | null; vegetarianos: string | null; show: string | null
+  menu: string | null; condiciones: string | null; emision: string | null; sena_pct: number
   mesas: EventoMesa[]; depositos: { id: number; total: number; medio: string; hora: string }[]
 }
 
@@ -44,4 +47,16 @@ export function useEventos(avisar = false) {
     }
   }, [lista, avisar])
   return { lista, recargar: cargar }
+}
+
+/** Cuánto vale un concepto (a consumo: lo consumido si ya se empezó a contar) */
+export const cantItem = (i: EventoItem) => i.tipo === 'consumo' && i.consumido != null ? Number(i.consumido) : Number(i.cantidad)
+
+/** En qué está el evento: presupuesto, señado, pagado o cerrado */
+export function etapa(e: Evento): { t: string; tono: 'ok' | 'warn' | 'crit' | 'acc' | '' } {
+  if (e.estado === 'cerrado') return { t: 'Cerrado', tono: '' }
+  const total = Number(e.paquete) || 0, dep = Number(e.depositado) || 0
+  if (dep <= 0) return { t: 'Presupuesto', tono: 'warn' }
+  if (total > 0 && dep >= total) return { t: 'Pagado', tono: 'ok' }
+  return { t: total > 0 && dep >= total * (Number(e.sena_pct) || 30) / 100 ? 'Señado' : 'Seña parcial', tono: 'acc' }
 }

@@ -37,6 +37,7 @@ const Usuarios = lazy(() => import('./pages/admin/Usuarios'))
 const Configuracion = lazy(() => import('./pages/admin/Configuracion'))
 const Facturacion = lazy(() => import('./pages/admin/Facturacion'))
 const FacturaPublica = lazy(() => import('./pages/Factura'))
+const PresupuestoEvento = lazy(() => import('./pages/PresupuestoEvento'))
 const Carta = lazy(() => import('./pages/carta/Carta'))
 const MesasQR = lazy(() => import('./pages/carta/MesasQR'))
 const QRs = lazy(() => import('./pages/carta/QRs'))
@@ -115,6 +116,7 @@ export default function App() {
     <Route path="/reservar" element={<Suspense fallback={null}><Reservar /></Suspense>} />
     <Route path="/reserva/:codigo" element={<Suspense fallback={null}><Reservar /></Suspense>} />
     <Route path="/elegir-clave" element={<AuthProvider><ElegirClave /></AuthProvider>} />
+    <Route path="/presupuesto-evento/:id" element={<AuthProvider><Suspense fallback={null}><PresupuestoEvento /></Suspense></AuthProvider>} />
     <Route path="/*" element={<AuthProvider><Privado /></AuthProvider>} />
   </Routes></ToastProvider></BrowserRouter>
 }
