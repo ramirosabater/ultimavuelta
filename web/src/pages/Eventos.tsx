@@ -1,0 +1,149 @@
+import { useState } from 'react'
+import { rpc, tabla, useConsulta } from '../lib/datos'
+import { supabase } from '../lib/supabase'
+import { fecha, hhmm, plata } from '../lib/formato'
+import type { MedioPago, Mesa } from '../lib/tipos'
+import { type EstadoFacturacion } from '../lib/factura'
+import { Cabeza, Modal, Pill, Vacio, useAccion } from '../components/ui'
+import { FacturarTicket } from '../components/facturas'
+import { tonoEvento, usoPct, useEventos, type Evento } from '../lib/eventos'
+
+/** Salón → Eventos: el organizador deja una plata, se le asignan mesas y lo que consumen sale de ese saldo. */
+export default function Eventos() {
+  const { lista, recargar } = useEventos(true)
+  const [ventana, setVentana] = useState<null | { t: 'nuevo' } | { t: 'editar' | 'saldo' | 'mesas'; e: Evento }>(null)
+  const [facturar, setFacturar] = useState<{ id: number; total: number } | null>(null)
+  const fac = useConsulta(() => rpc<EstadoFacturacion | null>('facturacion_estado').catch(() => null))
+  const { correr, ocupado } = useAccion()
+  const abiertos = (lista ?? []).filter((e) => e.estado === 'abierto'), cerrados = (lista ?? []).filter((e) => e.estado === 'cerrado')
+
+  async function cerrar(e: Evento) {
+    const sobra = Number(e.disponible)
+    if (!window.confirm(`¿Cerrar «${e.nombre}»?${sobra > 0 ? `\n\nSobran ${plata(sobra)} del saldo: quedan para el bar.` : ''}\n\nLas mesas tienen que estar cobradas.`)) return
+    if (await correr(() => rpc('cerrar_evento', { p_evento: e.id }), 'Evento cerrado')) recargar()
+  }
+
+  return <>
+    <Cabeza etiqueta="Salón" titulo="Eventos"><button className="btn pri" id="ev-nuevo" onClick={() => setVentana({ t: 'nuevo' })}>＋ Nuevo evento</button></Cabeza>
+    <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '78ch' }}>El organizador deja una plata (se cobra y se factura como cualquier venta). Le asignás las mesas del evento y todo lo que consumen sale de ese saldo cuando las cobrás. Avisa al 80 % y cuando se termina; lo que pase se cobra aparte. Al cerrar, lo que sobra queda para el bar.</p>
+    {lista == null ? <p className="cargando">Cargando eventos…</p> : !abiertos.length ? <Vacio>No hay eventos abiertos. Tocá «Nuevo evento» para armar uno.</Vacio>
+      : <div className="ev-lista">{abiertos.map((e) => <TarjetaEvento key={e.id} e={e} ocupado={ocupado}
+        onSaldo={() => setVentana({ t: 'saldo', e })} onMesas={() => setVentana({ t: 'mesas', e })} onEditar={() => setVentana({ t: 'editar', e })} onCerrar={() => cerrar(e)} />)}</div>}
+    {cerrados.length > 0 && <><h3 style={{ margin: '22px 0 8px' }}>Cerrados (últimos 30 días)</h3>
+      <div className="tabla-wrap"><table className="tabla"><thead><tr><th>Evento</th><th>Fecha</th><th className="num">Cargado</th><th className="num">Consumido</th><th className="num">Sobró</th></tr></thead>
+        <tbody>{cerrados.map((e) => <tr key={e.id}><td><b>{e.nombre}</b>{e.organizador && <small className="muted"> · {e.organizador}</small>}</td><td>{fecha(e.fecha)}</td>
+          <td className="num">{plata(Number(e.depositado))}</td><td className="num">{plata(Number(e.cobrado))}</td><td className="num">{plata(Number(e.sobrante ?? 0))}</td></tr>)}</tbody></table></div></>}
+    {ventana?.t === 'nuevo' && <FormEvento onCerrar={() => setVentana(null)} onListo={(id, nombre) => { recargar(); setVentana(null); setTimeout(() => setVentana({ t: 'saldo', e: { id, nombre } as Evento }), 50) }} />}
+    {ventana?.t === 'editar' && <FormEvento e={ventana.e} onCerrar={() => setVentana(null)} onListo={() => { recargar(); setVentana(null) }} />}
+    {ventana?.t === 'saldo' && <CargarSaldo e={ventana.e} fac={fac.datos ?? null} onCerrar={() => setVentana(null)}
+      onListo={(t, conFactura) => { recargar(); setVentana(null); if (conFactura) setFacturar(t) }} />}
+    {ventana?.t === 'mesas' && <MesasEvento e={ventana.e} onCerrar={() => setVentana(null)} onListo={() => { recargar(); setVentana(null) }} />}
+    {facturar && <FacturarTicket ticket={facturar.id} total={facturar.total} tope={fac.datos?.tope ?? 10000000} onCerrar={() => setFacturar(null)} onListo={() => recargar()} />}
+  </>
+}
+
+function TarjetaEvento({ e, ocupado, onSaldo, onMesas, onEditar, onCerrar }: { e: Evento; ocupado: boolean; onSaldo: () => void; onMesas: () => void; onEditar: () => void; onCerrar: () => void }) {
+  const p = usoPct(e), tono = tonoEvento(e), consumido = Number(e.cobrado) + Number(e.abierto)
+  return <section className={`panel ev-card ${tono}`} id={`ev-${e.id}`}>
+    <div className="fila" style={{ alignItems: 'flex-start' }}>
+      <div className="grow">
+        <b style={{ fontSize: 19 }}>🎉 {e.nombre}</b>
+        <div className="muted" style={{ fontSize: 13 }}>{[e.organizador, e.telefono, fecha(e.fecha)].filter(Boolean).join(' · ')}</div>
+        {e.nota && <div style={{ fontSize: 13, marginTop: 2 }}>{e.nota}</div>}
+      </div>
+      <button className="btn sm ghost" onClick={onEditar}>Editar</button>
+    </div>
+    <div className="ev-numeros">
+      <div><small>Cargado</small><b className="mono">{plata(Number(e.depositado))}</b></div>
+      <div><small>Consumido</small><b className="mono">{plata(consumido)}</b></div>
+      <div className={tono}><small>{Number(e.saldo) >= 0 ? 'Queda' : 'Se pasaron'}</small><b className="mono">{plata(Math.abs(Number(e.saldo)))}</b></div>
+    </div>
+    <div className="ev-barra" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label="Saldo usado"><span className={tono} style={{ width: `${Math.min(100, p)}%` }} /></div>
+    <small className="muted">{Number(e.depositado) > 0 ? `${p} % usado${Number(e.abierto) > 0 ? ` · ${plata(Number(e.abierto))} en mesas todavía sin cobrar` : ''}` : 'Todavía no cargaron saldo.'}
+      {Number(e.saldo) < 0 && <b style={{ color: 'var(--crit, #b00)' }}> · Lo que pasa del saldo se cobra aparte.</b>}</small>
+    <div className="fila" style={{ flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+      <span className="muted" style={{ fontSize: 13 }}>Mesas:</span>
+      {e.mesas.length ? e.mesas.map((m) => <Pill key={m.id} tono={m.estado === 'libre' ? '' : 'acc'}>{m.nombre}</Pill>) : <span className="muted" style={{ fontSize: 13 }}>ninguna todavía</span>}
+    </div>
+    {e.depositos.length > 0 && <small className="muted" style={{ display: 'block', marginTop: 6 }}>Cargas: {e.depositos.map((d) => `${plata(Number(d.total))} (${d.medio}, ${hhmm(d.hora)})`).join(' · ')}</small>}
+    <div className="fila" style={{ flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+      <button className="btn pri" onClick={onSaldo}>＋ Cargar saldo</button>
+      <button className="btn" onClick={onMesas}>Asignar mesas</button>
+      <span className="grow" />
+      <button className="btn ghost" disabled={ocupado} onClick={onCerrar}>Cerrar evento</button>
+    </div>
+  </section>
+}
+
+function FormEvento({ e, onCerrar, onListo }: { e?: Evento; onCerrar: () => void; onListo: (id: number, nombre: string) => void }) {
+  const [f, setF] = useState({ nombre: e?.nombre ?? '', organizador: e?.organizador ?? '', telefono: e?.telefono ?? '', nota: e?.nota ?? '' })
+  const { correr, ocupado } = useAccion()
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value })
+  async function guardar() {
+    let id = e?.id ?? 0
+    if (await correr(async () => {
+      const a = { p_nombre: f.nombre, p_organizador: f.organizador, p_telefono: f.telefono, p_nota: f.nota }
+      if (e) await rpc('editar_evento', { p_evento: e.id, ...a }); else id = await rpc<number>('crear_evento', a)
+    }, e ? 'Evento guardado' : 'Evento creado')) onListo(id, f.nombre.trim())
+  }
+  return <Modal titulo={e ? 'Editar evento' : 'Nuevo evento'} onCerrar={onCerrar}
+    pie={<><span className="grow" /><button className="btn pri" id="ev-guardar" disabled={ocupado || f.nombre.trim().length < 2} onClick={guardar}>{e ? 'Guardar' : 'Crear y cargar saldo'}</button></>}>
+    <label className="campo">Nombre del evento<input id="ev-nombre" maxLength={60} value={f.nombre} onChange={set('nombre')} placeholder="Ej.: Cumple de Juan, After office Petrolera" autoFocus /></label>
+    <div className="two">
+      <label className="campo">Organizador (opcional)<input id="ev-org" maxLength={80} value={f.organizador} onChange={set('organizador')} /></label>
+      <label className="campo">Teléfono (opcional)<input id="ev-tel" maxLength={30} inputMode="tel" value={f.telefono} onChange={set('telefono')} /></label>
+    </div>
+    <label className="campo">Nota (opcional)<input id="ev-nota" maxLength={300} value={f.nota} onChange={set('nota')} placeholder="Ej.: sin alcohol para menores, torta a las 23" /></label>
+  </Modal>
+}
+
+function CargarSaldo({ e, fac, onCerrar, onListo }: { e: Evento; fac: EstadoFacturacion | null; onCerrar: () => void; onListo: (t: { id: number; total: number }, conFactura: boolean) => void }) {
+  const medios = useConsulta(() => tabla<MedioPago[]>(supabase.from('medios_pago').select('*').eq('activo', true).order('orden')))
+  const lista = (medios.datos ?? []).filter((m) => m.nombre !== 'Cuenta corriente')
+  const [monto, setMonto] = useState('')
+  const [medio, setMedio] = useState('')
+  const [conFactura, setConFactura] = useState<boolean | null>(null)
+  const { correr, ocupado } = useAccion()
+  const elegido = medio || lista[0]?.nombre || ''
+  const obligada = !!lista.find((m) => m.nombre === elegido)?.exige_factura
+  const facturar = !!fac?.activa && (obligada || (conFactura ?? fac.facturar_siempre))
+  const n = Math.round(Number(monto) || 0)
+  async function cargar() {
+    let t: { id: number; total: number } | null = null
+    if (await correr(async () => { t = await rpc<{ id: number; total: number }>('cargar_saldo_evento', { p_evento: e.id, p_monto: n, p_medio: elegido }) }, `Saldo cargado: ${plata(n)}`) && t) onListo(t, facturar)
+  }
+  return <Modal titulo={`Cargar saldo · ${e.nombre}`} onCerrar={onCerrar}
+    pie={<><div className="grow"><div className="label">A cobrar</div><div className="mono" style={{ fontWeight: 600, fontSize: 18 }}>{plata(n)}</div></div>
+      <button className="btn pri" id="ev-cargar" disabled={ocupado || n <= 0 || !elegido} onClick={cargar}>{facturar ? 'Cobrar y facturar' : 'Cobrar'}</button></>}>
+    <label className="campo">¿Cuánto deja el organizador?<input id="ev-monto" type="number" min={1} inputMode="numeric" value={monto} onChange={(x) => setMonto(x.target.value)} placeholder="$" autoFocus /></label>
+    <div className="campo">Medio de pago<div className="opts" id="ev-medios">{lista.map((m) => <button key={m.nombre} type="button" className="opt" aria-pressed={elegido === m.nombre} onClick={() => setMedio(m.nombre)}>{m.nombre}</button>)}</div></div>
+    {fac?.activa && <div className="campo">Factura ARCA
+      <div className="opts"><button type="button" className="opt" aria-pressed={!facturar} disabled={obligada} onClick={() => setConFactura(false)}>Sin factura</button>
+        <button type="button" className="opt" aria-pressed={facturar} onClick={() => setConFactura(true)}>Con factura C</button></div>
+      {obligada && <small className="muted">Con {elegido} va siempre con factura. Después de cobrar te pide los datos.</small>}</div>}
+    <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>Entra a la caja como una venta. Lo que consuman las mesas del evento sale de este saldo y no se vuelve a cobrar.</p>
+  </Modal>
+}
+
+function MesasEvento({ e, onCerrar, onListo }: { e: Evento; onCerrar: () => void; onListo: () => void }) {
+  const mesas = useConsulta(() => tabla<Mesa[]>(supabase.from('mesas').select('*').eq('activa', true).is('junta_con', null).order('numero')))
+  const [sel, setSel] = useState<Set<number>>(() => new Set(e.mesas.map((m) => m.id)))
+  const { correr, ocupado } = useAccion()
+  const ms = (mesas.datos ?? []).filter((m) => !m.evento_id || m.evento_id === e.id)
+  async function guardar() {
+    const antes = new Set(e.mesas.map((m) => m.id))
+    if (await correr(async () => {
+      for (const m of ms) {
+        if (sel.has(m.id) && !antes.has(m.id)) await rpc('mesa_evento', { p_mesa: m.id, p_evento: e.id })
+        if (!sel.has(m.id) && antes.has(m.id)) await rpc('mesa_evento', { p_mesa: m.id, p_evento: null })
+      }
+    }, 'Mesas del evento guardadas')) onListo()
+  }
+  return <Modal titulo={`Mesas de ${e.nombre}`} onCerrar={onCerrar}
+    pie={<><span className="grow" /><button className="btn pri" id="ev-mesas-guardar" disabled={ocupado} onClick={guardar}>Guardar</button></>}>
+    <p className="muted" style={{ marginTop: 0 }}>Tocá las mesas del evento. Lo que consuman sale del saldo al cobrarlas. Las que están en otro evento no aparecen.</p>
+    {!mesas.datos ? <p className="cargando">Cargando…</p> : <div className="chips" id="ev-mesas">{ms.map((m) => <button key={m.id} type="button" className="chip" aria-pressed={sel.has(m.id)}
+      onClick={() => setSel((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })}>
+      {m.tipo === 'mesa' ? `Mesa ${m.numero}` : m.nombre}{m.estado !== 'libre' ? ' ·' : ''}</button>)}</div>}
+  </Modal>
+}

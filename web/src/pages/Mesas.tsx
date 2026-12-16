@@ -12,6 +12,7 @@ import { AbrirCuenta, AbrirMesa, CargarPedido, Cobrar, CorregirItem, Items, Move
 import { Cabeza, Modal, Pill, useAccion, useToast } from '../components/ui'
 import { imprimirCuenta } from '../lib/ticket'
 import { NOMBRE } from '../lib/marca'
+import { tonoEvento, usoPct, useEventos } from '../lib/eventos'
 import { PlanoSalon, lugarDe, type Forma, type InfoMesa } from '../components/plano'
 
 type Vista = 'plano' | 'tarjetas'
@@ -41,6 +42,9 @@ type Ventana = null | 'cuenta' | { tipo: 'abrir' | 'pedido' | 'cobrar' | 'mover'
 
 export default function Mesas() {
   const { gestion } = useAuth()
+  const eventos = useEventos(true)
+  const abiertosEv = (eventos.lista ?? []).filter((e) => e.estado === 'abierto')
+  const eventoDe = (m: Mesa) => m.evento_id ? abiertosEv.find((e) => e.id === m.evento_id) : undefined
   const { datos, recargar, error } = useConsulta(async () => {
     const [mesas, pedidos, llamados, reservas] = await Promise.all([
       // Las activas y, para gestión, las flexibles guardadas (para habilitarlas desde acá). Sin la actualización 16, solo las activas.
@@ -91,7 +95,7 @@ export default function Mesas() {
   // Adónde se pueden pasar productos de una mesa: las otras mesas del salón y las cuentas sin mesa abiertas
   const destinos = (m: Mesa) => mesas.filter((x) => x.id !== m.id)
   const mesa = sel ? mesas.find((m) => m.id === sel) ?? null : null
-  const listo = () => { setVentana(null); recargar() }
+  const listo = () => { setVentana(null); recargar(); eventos.recargar() }
 
   const juntasDe = (id: number) => mesas.filter((x) => x.junta_con === id)
   // Plano: lo que se ve de cada mesa, y guardar dónde está
@@ -159,6 +163,10 @@ export default function Mesas() {
   return <>
     <Cabeza etiqueta="Salón" titulo="Mesas"><Pill tono="acc">{ocupadas} de {fijas.length} mesas ocupadas</Pill>
       <PedidosQR /><a className="btn" id="m-carta-cliente" href="/ver-carta" target="_blank" rel="noreferrer" style={{ marginLeft: 8 }} title="Abre la carta tal cual la ve el cliente al escanear el QR">👁️ Carta del cliente</a></Cabeza>
+    {abiertosEv.length > 0 && <div className="ev-banda" id="m-eventos">{abiertosEv.map((e) => { const t = tonoEvento(e)
+      return <Link key={e.id} to="/eventos" className={t}><span><b>🎉 {e.nombre}</b> · {e.mesas.map((m) => m.nombre).join(', ') || 'sin mesas'}</span>
+        <span className="mono">{Number(e.saldo) >= 0 ? `Queda ${plata(Number(e.saldo))}` : `Se pasaron ${plata(-Number(e.saldo))}`} de {plata(Number(e.depositado))} · {usoPct(e)} %</span>
+        <span className="ev-barra"><span className={t} style={{ width: `${Math.min(100, usoPct(e))}%` }} /></span></Link> })}</div>}
 
     {(llamados.length > 0 || qr.length > 0 || listos.length > 0) && <div className="alerts" data-ayuda="avisos">
       {llamados.map((l) => <div key={`l${l.mesa_id}`} className="alert call">
@@ -255,6 +263,7 @@ export default function Mesas() {
           </div>
         </div>)}
         {deMesa(mesa.id).length > 0 && <div className="total-row"><span className="label">Total mesa</span><span className="num">{plata(totalMesa(mesa.id))}</span></div>}
+        {eventoDe(mesa) && <div id="m-evento" className="aviso" style={{ marginTop: 6 }}>🎉 Mesa del evento <b>{eventoDe(mesa)!.nombre}</b>: lo que consume sale del saldo (queda <b>{plata(Math.max(0, Number(eventoDe(mesa)!.saldo)))}</b>).</div>}
         {Number(mesa.pagado) > 0 && <div id="m-pagado" className="aviso" style={{ marginTop: 6 }}>Ya pagaron a cuenta <b>{plata(Number(mesa.pagado))}</b> · falta <b>{plata(totalMesa(mesa.id) - Number(mesa.pagado))}</b></div>}
 
         <div className="actions">
@@ -283,7 +292,8 @@ export default function Mesas() {
     {ventana && typeof ventana === 'object' && ventana.tipo === 'abrir' && <AbrirMesa mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={() => { recargar(); setVentana({ tipo: 'pedido', mesa: ventana.mesa }) }} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'pedido' && <CargarPedido mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={listo} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'cobrar' && <Cobrar mesa={ventana.mesa} items={deMesa(ventana.mesa.id).filter((p) => p.confirmado).flatMap((p) => p.pedido_items ?? [])}
-      parte={ventana.parte} onCerrar={() => setVentana(null)} onListo={() => { setSel(null); listo() }} onParcial={listo} />}
+      parte={ventana.parte} evento={(() => { const e = eventoDe(ventana.mesa); return e ? { nombre: e.nombre, disponible: Number(e.disponible) } : undefined })()}
+      onCerrar={() => setVentana(null)} onListo={() => { setSel(null); listo() }} onParcial={listo} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'juntar' && <JuntarMesas mesa={ventana.mesa} mesas={fijas} onCerrar={() => setVentana(null)} onListo={() => { setSel(ventana.mesa.id); listo() }} />}
     {ventana && typeof ventana === 'object' && ventana.tipo === 'comensales' && <CambiarComensales mesa={ventana.mesa} onCerrar={() => setVentana(null)} onListo={listo} />}
     {sentar && <Sentar r={sentar} mesas={fijas} onCerrar={() => setSentar(null)} onListo={() => { setSentar(null); recargar() }} />}

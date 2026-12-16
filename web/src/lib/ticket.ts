@@ -17,8 +17,8 @@ export function htmlTicket({ t, pagos, local, bajada }: DatosTicket) {
   const h = new Date(t.hora)
   const cuando = `${h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
   const mesa = t.mesa_nombre ?? (t.mesa_numero ? `Mesa ${t.mesa_numero}` : '')
-  const desc = Number(t.descuento_pct) || 0, prop = Number(t.propina) || 0, aCuenta = Number(t.a_cuenta) || 0
-  const filas = t.es_parcial ? `<tr><td>Pago a cuenta${t.parcial_quien ? ` (${esc(t.parcial_quien)})` : ''}</td><td class="r">${plata(t.total)}</td></tr>` : [...items.values()].map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.promo ? `<div class="m">${esc(i.promo)}</div>` : ''}</td><td class="r">${Number(i.precio) ? plata(i.cantidad * i.precio) : i.promo ? 'promo' : 'invita la casa'}</td></tr>`).join('')
+  const desc = Number(t.descuento_pct) || 0, prop = Number(t.propina) || 0, aCuenta = Number(t.a_cuenta) || 0, delEvento = Number(t.evento_usado) || 0
+  const filas = t.es_deposito ? `<tr><td>Saldo para el evento</td><td class="r">${plata(t.total)}</td></tr>` : t.es_parcial ? `<tr><td>Pago a cuenta${t.parcial_quien ? ` (${esc(t.parcial_quien)})` : ''}</td><td class="r">${plata(t.total)}</td></tr>` : [...items.values()].map((i) => `<tr><td>${i.cantidad}× ${esc(i.nombre)}${i.promo ? `<div class="m">${esc(i.promo)}</div>` : ''}</td><td class="r">${Number(i.precio) ? plata(i.cantidad * i.precio) : i.promo ? 'promo' : 'invita la casa'}</td></tr>`).join('')
   const medios = pagos.length > 1 ? pagos.map((p) => `<tr><td>${esc(p.medio)}</td><td class="r">${plata(p.monto)}</td></tr>`).join('') : `<tr><td>Pago</td><td class="r">${esc(pagos[0]?.medio ?? t.medio)}</td></tr>`
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ticket ${t.id}</title>
 <style>
@@ -36,7 +36,7 @@ export function htmlTicket({ t, pagos, local, bajada }: DatosTicket) {
 <h1>${esc(local)}</h1>${bajada ? `<div class="c m">${esc(bajada)}</div>` : ''}
 <hr><table><tr><td class="nw">N° ${t.id}</td><td class="r">${cuando}</td></tr></table>${mesa ? `<div>${esc(mesa)}${t.comensales ? ` · ${t.comensales} pers.` : ''}</div>` : ''}${t.mozo_nombre ? `<div class="m">Atendió ${esc(t.mozo_nombre)}</div>` : ''}
 <hr><table>${filas}</table><hr>
-<table>${desc || aCuenta ? `<tr><td>Subtotal</td><td class="r">${plata(t.subtotal)}</td></tr>` : ''}${desc ? `<tr><td>Descuento ${desc} %</td><td class="r">−${plata(Number(t.subtotal) - Number(t.total) - aCuenta)}</td></tr>` : ''}${aCuenta ? `<tr><td>Pagado antes a cuenta</td><td class="r">−${plata(aCuenta)}</td></tr>` : ''}
+<table>${desc || aCuenta || delEvento ? `<tr><td>Subtotal</td><td class="r">${plata(t.subtotal)}</td></tr>` : ''}${desc ? `<tr><td>Descuento ${desc} %</td><td class="r">−${plata(Number(t.subtotal) - Number(t.total) - aCuenta - delEvento)}</td></tr>` : ''}${aCuenta ? `<tr><td>Pagado antes a cuenta</td><td class="r">−${plata(aCuenta)}</td></tr>` : ''}${delEvento ? `<tr><td>Del saldo del evento</td><td class="r">−${plata(delEvento)}</td></tr>` : ''}
 <tr class="tot"><td>TOTAL</td><td class="r">${plata(t.total)}</td></tr>
 ${prop ? `<tr><td>Propina</td><td class="r">${plata(prop)}</td></tr><tr><td><b>Pagado</b></td><td class="r"><b>${plata(Number(t.total) + prop)}</b></td></tr>` : ''}
 ${medios}</table>

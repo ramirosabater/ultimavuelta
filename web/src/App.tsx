@@ -16,6 +16,7 @@ const Caja = lazy(() => import('./pages/Caja'))
 const Publico = lazy(() => import('./pages/Publico'))
 const Reservar = lazy(() => import('./pages/Reservar'))
 const Reservas = lazy(() => import('./pages/Reservas'))
+const Eventos = lazy(() => import('./pages/Eventos'))
 const Articulos = lazy(() => import('./pages/stock/Articulos'))
 const Recetas = lazy(() => import('./pages/stock/Recetas'))
 const Rendimientos = lazy(() => import('./pages/stock/Rendimientos'))
@@ -64,6 +65,7 @@ function Privado() {
       <Route path="cocina" element={<Solo roles={['admin', 'encargado', 'cocina']}><Comandas key="cocina" estacion="cocina" /></Solo>} />
       <Route path="barra" element={<Solo roles={['admin', 'encargado', 'barra']}><Comandas key="barra" estacion="barra" /></Solo>} />
       <Route path="reservas" element={<Solo roles={['admin', 'encargado', 'mozo']}><Reservas /></Solo>} />
+      <Route path="eventos" element={<Solo roles={['admin', 'encargado', 'mozo']}><Eventos /></Solo>} />
       <Route path="caja" element={<Solo roles={G}><Caja /></Solo>} />
       <Route path="stock">
         <Route index element={<Navigate to="articulos" replace />} />

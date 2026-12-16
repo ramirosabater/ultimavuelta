@@ -86,6 +86,7 @@ export default function Layout() {
   const grupos: Grupo[] = [
     { t: 'Mesas', to: '/mesas', n: n.salon, roles: ['admin', 'encargado', 'mozo'] },
     { t: 'Reservas', to: '/reservas', n: n.reservas, roles: ['admin', 'encargado', 'mozo'] },
+    { t: 'Eventos', to: '/eventos', roles: ['admin', 'encargado', 'mozo'] },
     { t: 'Cocina', to: '/cocina', n: n.cocina, roles: ['admin', 'encargado', 'cocina'] },
     { t: 'Bebidas', to: '/barra', n: n.barra, roles: ['admin', 'encargado', 'barra'] },
     { t: 'Caja', to: '/caja', roles: GESTION, n: n.facturas },

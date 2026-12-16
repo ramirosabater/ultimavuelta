@@ -116,7 +116,7 @@ export function CargarPedido({ mesa, onCerrar, onListo }: { mesa: Mesa; onCerrar
 interface Pago { medio: string; monto: string }
 
 /** Cobrar una mesa: medio (o medios) de pago, descuento, propina y cuánto paga cada uno */
-export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parteInicial }: { mesa: Mesa; items: ItemVista[]; onCerrar: () => void; onListo: () => void; onParcial?: () => void; parte?: boolean }) {
+export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parteInicial, evento }: { mesa: Mesa; items: ItemVista[]; onCerrar: () => void; onListo: () => void; onParcial?: () => void; parte?: boolean; evento?: { nombre: string; disponible: number } }) {
   const medios = useConsulta(() => tabla<MedioPago[]>(supabase.from('medios_pago').select('*').eq('activo', true).order('orden')))
   const destino = useConsulta(() => rpc<string>('jornada_caja'))
   const fac = useConsulta(() => rpc<EstadoFacturacion | null>('facturacion_estado').catch(() => null))
@@ -164,7 +164,10 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
   const faltaMesa = Math.round((sub - pagado) * 100) / 100
   const nParte = Math.round((Number(montoParte) || 0) * 100) / 100
   const parteOk = nParte > 0 && nParte < faltaMesa
-  const total = parte ? Math.max(0, nParte) : Math.round(sub * (1 - d / 100) * 100) / 100 - pagado
+  // Mesa de un evento: lo consumido sale del saldo del evento (lo que pase se cobra normal)
+  const base = Math.round(sub * (1 - d / 100) * 100) / 100 - pagado
+  const usadoEvento = evento && !parte ? Math.min(Math.max(0, base), Math.max(0, evento.disponible)) : 0
+  const total = parte ? Math.max(0, nParte) : base - usadoEvento
   const prop = Math.max(0, Math.round(Number(propina) || 0))
   const aCobrar = total + prop
   const lista = (medios.datos ?? []).filter((m) => !parte || m.nombre !== CC)
@@ -181,7 +184,7 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
   const usados = dividida ? (partesDiv ?? []).map((p) => p.medio) : pagos ? pagos.filter((p) => Number(p.monto) > 0).map((p) => p.medio) : [elegido]
   const exigen = [...new Set(usados.filter((n) => lista.find((m) => m.nombre === n)?.exige_factura))]
   const obligada = exigen.length > 0
-  const facturar = facturable && (obligada || (conFactura ?? fac.datos!.facturar_siempre))
+  const facturar = facturable && total > 0 && (obligada || (conFactura ?? fac.datos!.facturar_siempre))
   const faltaDoc = facturar && total >= (fac.datos?.tope ?? Infinity) && !(receptor.doc_nro ?? '').replace(/\D/g, '')
   const cambiarPago = (k: number, c: Partial<Pago>) => setPagos((ps) => (ps ?? []).map((p, i) => (i === k ? { ...p, ...c } : p)))
   function dosMedios() {
@@ -247,6 +250,8 @@ export function Cobrar({ mesa, items, onCerrar, onListo, onParcial, parte: parte
     {destino.datos && destino.datos !== jornada() && <div className="notice">La caja de hoy ya está cerrada: este cobro va a la jornada del <b>{fecha(destino.datos)}</b>.</div>}
     <Items items={agrupados} />
     <div className="total-row" style={{ borderTopWidth: 1 }}><span className="label">Subtotal</span><span className="num" style={{ fontSize: 16 }}>{plata(sub)}</span></div>
+    {usadoEvento > 0 && <div className="pago-lineas" id="c-evento"><div><span>🎉 Del saldo de {evento!.nombre}</span><b className="mono">−{plata(usadoEvento)}</b></div>
+      {total > 0 && <div><span>Pasa del saldo: se cobra aparte</span><b className="mono">{plata(total)}</b></div>}</div>}
     {pagado > 0 && <div className="pago-lineas" id="c-pagado"><div><span>Ya pagaron a cuenta</span><b className="mono">−{plata(pagado)}</b></div>
       <div><span>Falta pagar</span><b className="mono">{plata(faltaMesa)}</b></div></div>}
     {!parte && <label className="campo">Descuento %<input id="c-desc" type="number" min={0} max={100} inputMode="numeric" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>}

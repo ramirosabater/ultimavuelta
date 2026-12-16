@@ -519,3 +519,20 @@ tr.clic:hover td { background: var(--sunk); }
 .pub-promos h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: .02em; }
 .pub-promos ul { margin: 0; padding-left: 18px; font-size: 15px; }
 .pub-promos li { margin: 2px 0; }
+
+/* Eventos con saldo */
+.ev-lista { display: grid; gap: 12px; }
+.ev-card { border-left: 6px solid var(--ok, #2e7d32); }
+.ev-card.warn { border-left-color: #e0a100; }
+.ev-card.crit { border-left-color: var(--crit, #c62828); }
+.ev-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 6px; }
+.ev-numeros > div { display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.ev-numeros small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.ev-numeros b { font-size: 18px; }
+.ev-numeros .warn b { color: #b07d00; } .ev-numeros .crit b { color: var(--crit, #c62828); }
+.ev-barra { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 2px 0 4px; }
+.ev-barra span { display: block; height: 100%; background: var(--ok, #2e7d32); border-radius: 999px; transition: width .4s; }
+.ev-barra span.warn { background: #e0a100; } .ev-barra span.crit { background: var(--crit, #c62828); }
+.ev-banda { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.ev-banda a { display: flex; flex-direction: column; gap: 3px; min-width: 220px; flex: 1; padding: 8px 12px; border: 2px solid var(--ink, #000); border-radius: 12px; text-decoration: none; color: inherit; background: var(--card, #fff); }
+.ev-banda a.warn { background: #fff3c4; } .ev-banda a.crit { background: #ffd9d6; }

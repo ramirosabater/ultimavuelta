@@ -40,6 +40,7 @@ export interface Mesa {
   flexible?: boolean   // se habilita las noches que se usa (guardada = activa en false)
   plano_x?: number | null; plano_y?: number | null; forma?: 'cuadrada' | 'larga' | 'redonda' | 'box'   // dónde está en el plano del salón
   pagado?: number   // lo que ya pagaron a cuenta (pagos parciales)
+  evento_id?: number | null   // la mesa consume del saldo de un evento
 }
 /** mesa: una mesa del salón · el resto: cuentas sin mesa (se apagan al cobrarlas) */
 export type TipoCuenta = 'mesa' | 'llevar' | 'delivery' | 'barra' | 'aparte'
@@ -62,6 +63,7 @@ export interface Ticket {
   subtotal: number; descuento_pct: number; total: number; medio: string; costo: number; sin_factura: boolean
   propina?: number; mesa_nombre?: string | null
   a_cuenta?: number; es_parcial?: boolean; parcial_quien?: string | null   // pagos parciales
+  evento_usado?: number; es_deposito?: boolean   // eventos con saldo
   ticket_items?: { nombre: string; cantidad: number; precio: number; promo?: string | null }[]
 }
 export interface GastoFijo {
