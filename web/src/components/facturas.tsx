@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { COND_IVA, DOC, TIPO_FACTURA, facturarTicket, linkFactura, numeroFactura, type Receptor } from '../lib/factura'
 import { invocar, supabase } from '../lib/supabase'
 import { plata } from '../lib/formato'
-import type { Factura } from '../lib/tipos'
-import { Modal, Pill } from './ui'
+import type { Factura, MedioPago } from '../lib/tipos'
+import { rpc, tabla, useConsulta } from '../lib/datos'
+import { Modal, Pill, useAccion } from './ui'
 
 /** DNI o CUIT del cliente (opcional, obligatorio desde el tope) */
 export function CamposReceptor({ r, set, total, tope }: { r: Receptor; set: (r: Receptor) => void; total: number; tope: number }) {
@@ -143,5 +144,20 @@ export function NotaCredito({ f, hechas: dadas, onCerrar, onListo }: { f: Factur
       <input id="nc-motivo" maxLength={200} placeholder="O escribilo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
     </div>
     <small className="muted">{!parte ? 'La factura queda anulada. Si era un error de datos, después se vuelve a facturar el cobro con los datos correctos.' : 'La factura sigue valiendo por el resto.'} La nota de crédito sale impresa con el motivo. No mueve plata: si devolviste dinero, anotalo como gasto de caja.</small>
+  </Modal>
+}
+
+/** Corregir el medio de pago de un cobro (ej.: el débito no pasó y pagaron en efectivo) */
+export function CambiarMedio({ ticket, total, actual, onCerrar, onListo }: { ticket: number; total: number; actual?: string | null; onCerrar: () => void; onListo: () => void }) {
+  const medios = useConsulta(() => tabla<MedioPago[]>(supabase.from('medios_pago').select('*').eq('activo', true).order('orden')))
+  const [medio, setMedio] = useState('')
+  const { correr, ocupado } = useAccion()
+  const lista = (medios.datos ?? []).filter((m) => m.nombre !== 'Cuenta corriente')
+  return <Modal titulo={`Cambiar medio de pago · Ticket N° ${ticket}`} onCerrar={onCerrar}
+    pie={<><span className="grow" /><button className="btn pri" id="cm-guardar" disabled={ocupado || !medio || medio === actual}
+      onClick={async () => { if (await correr(() => rpc('cambiar_medio_ticket', { p_ticket: ticket, p_medio: medio }), `Ahora figura como ${medio}`)) onListo() }}>Cambiar</button></>}>
+    <p style={{ marginTop: 0 }}>{plata(total)}{actual ? <> cobrado con <b>{actual}</b></> : null}. ¿Con qué pagaron en realidad?</p>
+    <div className="opts" id="cm-medios">{lista.map((m) => <button key={m.nombre} type="button" className="opt" aria-pressed={medio === m.nombre} disabled={m.nombre === actual} onClick={() => setMedio(m.nombre)}>{m.nombre}</button>)}</div>
+    <p className="muted" style={{ fontSize: 13 }}>La caja se recalcula sola. Si el medio nuevo no lleva factura (por ejemplo, efectivo), sale de «Facturas pendientes».</p>
   </Modal>
 }

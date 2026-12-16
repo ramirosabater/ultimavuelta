@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { duracion, fecha, hhmm, jornada, minutosDesde, plata } from '../lib/formato'
 import type { Cuenta, Factura, Gasto, Jornada, MedioPago, Mesa, Pedido, Ticket } from '../lib/tipos'
 import type { EstadoFacturacion } from '../lib/factura'
-import { EstadoFacturaTicket, FacturarTicket, NotaCredito } from '../components/facturas'
+import { CambiarMedio, EstadoFacturaTicket, FacturarTicket, NotaCredito } from '../components/facturas'
 import { Cobrar } from '../components/salon'
 import { AutoVacio } from '../components/Autos'
 import { Cabeza, Modal, Pill, Stat, useAccion, useToast } from '../components/ui'
@@ -15,7 +15,7 @@ import { chapaMesa, etiquetaMesa } from '../lib/mesas'
 interface PagoT { ticket_id: number; medio: string; monto: number; venta: number }
 interface Cambio { id: number; hora: string; mesa: string; tipo: 'sacado' | 'invitado' | 'pasado'; nombre: string; cantidad: number; importe: number; motivo: string | null; usuario: string | null }
 
-type Ventana = null | 'abrir' | 'gasto' | 'cerrar' | { cobrar: Mesa } | { facturar: Ticket }
+type Ventana = null | 'abrir' | 'gasto' | 'cerrar' | { cobrar: Mesa } | { facturar: Ticket } | { medio: Ticket }
 
 export default function Caja() {
   const [ver, setVer] = useState<string | null>(null)
@@ -123,6 +123,7 @@ export default function Caja() {
     <section className="panel" style={{ marginTop: 16 }}><h3 style={{ marginBottom: 6 }}>Movimientos de hoy</h3>
       {movs.length ? <div className="tbl-wrap"><table><thead><tr><th>Hora</th><th>Detalle</th><th>Medio</th><th className="r">Importe</th>{factOn && <th>Factura</th>}</tr></thead><tbody>
         {movs.map((x, i) => <tr key={i}><td className="mono">{hhmm(x.h)}</td><td>{x.txt}{x.t && <button className="btn sm ghost" style={{ marginLeft: 6 }} title="Imprimir ticket" onClick={() => imprimirTicket(x.t!.id).catch((e) => avisar(e instanceof Error ? e.message : String(e)))}>🧾 Ticket</button>}
+          {x.t && Number(x.t.total) + Number(x.t.propina ?? 0) > 0 && <button className="btn sm ghost" style={{ marginLeft: 6 }} title="Corregir el medio de pago" onClick={() => setVentana({ medio: x.t! })}>Cambiar medio</button>}
           {x.g && !cerrada && <button className="btn sm ghost danger" style={{ marginLeft: 6 }} title="Borrar este gasto (si se cargó por error)"
             onClick={async () => { if (window.confirm(`¿Borrar el gasto «${x.g!.concepto}» de ${plata(x.g!.monto)}? La plata vuelve a contar en la caja.`) && await correr(() => rpc('borrar_gasto', { p_gasto: x.g!.id }), 'Gasto borrado')) recargar() }}>Borrar</button>}</td><td className="muted">{x.med}</td><td className="r mono" style={x.m < 0 ? { color: 'var(--crit)' } : undefined}>{plata(x.m)}</td>
           {factOn && <td>{x.t && Number(x.t.total) > 0 && <EstadoFacturaTicket fs={facturasDe(x.t.id)} sinFactura={x.t.sin_factura} onFacturar={() => setVentana({ facturar: x.t! })}
@@ -143,6 +144,8 @@ export default function Caja() {
     {ventana === 'abrir' && <AbrirCaja onCerrar={() => setVentana(null)} onListo={listo} />}
     {ventana === 'gasto' && <GastoCaja onCerrar={() => setVentana(null)} onListo={listo} />}
     {ventana === 'cerrar' && <CerrarCaja esperado={esperado} jor={jor!} efectivo={efectivo} ccEfectivo={ccEfectivo} egresos={egresos} hayMesas={mesas.length > 0} onCerrar={() => setVentana(null)} onListo={listo} />}
+    {ventana && typeof ventana === 'object' && 'medio' in ventana && <CambiarMedio ticket={ventana.medio.id} total={Number(ventana.medio.total) + Number(ventana.medio.propina ?? 0)} actual={ventana.medio.medio}
+      onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar() }} />}
     {ventana && typeof ventana === 'object' && 'facturar' in ventana && <FacturarTicket ticket={ventana.facturar.id} total={Number(ventana.facturar.total)} tope={fac?.tope ?? 10000000}
       onCerrar={() => setVentana(null)} onListo={recargar} />}
     {ventana && typeof ventana === 'object' && 'cobrar' in ventana && <Cobrar mesa={ventana.cobrar} items={itemsDe(ventana.cobrar)} onCerrar={() => setVentana(null)} onListo={listo} />}

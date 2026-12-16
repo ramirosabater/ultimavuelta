@@ -4,7 +4,7 @@ import { rpc, useConsulta } from '../lib/datos'
 import { facturarTicket, numeroFactura } from '../lib/factura'
 import { invocar } from '../lib/supabase'
 import { fechaCorta, hhmm, plata } from '../lib/formato'
-import { FacturarTicket } from './facturas'
+import { CambiarMedio, FacturarTicket } from './facturas'
 import { Pill, useAccion } from './ui'
 
 interface Pend { medios?: string | null; cliente?: string | null; cliente_doc?: string | null; id: number; tipo?: number; asociada_id?: number; asociada_numero?: number; asociada_pv?: number; motivo?: string | null; ticket_id: number; jornada: string; hora: string; total: number; mesa: string | null; estado: 'pendiente' | 'rechazada' | 'falta' | 'cuenta'; error: string | null }
@@ -12,6 +12,7 @@ interface Pend { medios?: string | null; cliente?: string | null; cliente_doc?: 
 export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio: () => void }) {
   const d = useConsulta(() => rpc<Pend[]>('facturas_pendientes').catch(() => [] as Pend[]))
   const [rehacer, setRehacer] = useState<Pend | null>(null)
+  const [medio, setMedio] = useState<Pend | null>(null)   // cambiar el medio de pago
   const [progreso, setProgreso] = useState('')
   const [res, setRes] = useState<{ ok: number; mal: string } | null>(null)
   const { correr, ocupado } = useAccion()
@@ -51,12 +52,14 @@ export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio:
           : p.estado === 'cuenta' ? <><br /><small>A cuenta de <b>{p.cliente}</b>, que pagó con {p.medios}: facturalo a su nombre</small></>
           : <> <Pill tono="warn">sin respuesta de ARCA</Pill></>}</span>
       <span className="num mono">{plata(Number(p.total))}</span>
+      {p.estado === 'falta' && <button className="btn sm" title="Si se cargó mal (ej.: el débito no pasó y pagaron en efectivo)" onClick={() => setMedio(p)}>Cambiar medio</button>}
       {p.estado === 'falta' || p.estado === 'cuenta' ? <button className="btn sm pri" onClick={() => setRehacer(p)}>Facturar</button>
         : p.estado === 'pendiente'
         ? <button className="btn sm" disabled={ocupado || !!progreso} onClick={() => correr(async () => { await reintentar(p); listo() }, p.tipo === 13 ? 'Nota de crédito hecha' : `Factura del ticket ${p.ticket_id} hecha`)}>Reintentar</button>
         : <><button className="btn sm" onClick={() => setRehacer(p)}>Corregir y facturar</button>
           <button className="btn sm ghost" disabled={ocupado} title="Marcarla como venta sin factura" onClick={() => correr(async () => { await rpc('ticket_sin_factura', { p_ticket: p.ticket_id, p_valor: true }); listo() }, 'Marcada sin factura')}>No facturar</button></>}
     </div>)}</div>
+    {medio && <CambiarMedio ticket={medio.ticket_id} total={Number(medio.total)} actual={medio.medios?.includes(' ') ? null : medio.medios} onCerrar={() => setMedio(null)} onListo={() => { setMedio(null); listo() }} />}
     {rehacer && <FacturarTicket ticket={rehacer.ticket_id} total={Number(rehacer.total)} tope={tope}
       inicial={rehacer.cliente ? { receptor: rehacer.cliente, doc_nro: rehacer.cliente_doc ?? '' } : undefined} onCerrar={() => setRehacer(null)} onListo={() => { setRehacer(null); listo() }} />}
   </section>

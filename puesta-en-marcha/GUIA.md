@@ -105,6 +105,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `33-reservas-minutos.sql` | Reservas por la página hasta 30 minutos antes del horario (antes eran 2 horas); se cambia en Configuración → Reservas. Se puede pegar más de una vez |
 | `34-promos.sql` | Promos: happy hour, descuentos %, 2x1 / 3x2 y combos, por día y horario (Carta y QR → Promos). Se aplican solas al cargar el pedido y se ven en el QR. Se puede pegar más de una vez |
 | `35-eventos.sql` | Eventos con saldo cargado (Salón → Eventos): el organizador deja una plata, se asignan mesas y lo que consumen sale de ese saldo; avisa al 80 % y al terminarse. Se puede pegar más de una vez |
+| `36-cambiar-medio.sql` | Cambiar el medio de pago de un cobro desde Caja o desde Facturas pendientes (ej.: el débito no pasó y pagaron en efectivo). Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.
