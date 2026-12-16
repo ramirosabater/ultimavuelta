@@ -105,8 +105,9 @@ function CargarSaldo({ e, fac, onCerrar, onListo }: { e: Evento; fac: EstadoFact
   const [conFactura, setConFactura] = useState<boolean | null>(null)
   const { correr, ocupado } = useAccion()
   const elegido = medio || lista[0]?.nombre || ''
-  const obligada = !!lista.find((m) => m.nombre === elegido)?.exige_factura
-  const facturar = !!fac?.activa && (obligada || (conFactura ?? fac.facturar_siempre))
+  // En eventos la factura se puede dejar para después (al final se decide cuánto se factura); queda en «Facturas pendientes»
+  const electronico = !!lista.find((m) => m.nombre === elegido)?.exige_factura
+  const facturar = !!fac?.activa && (conFactura ?? false)
   const n = Math.round(Number(monto) || 0)
   async function cargar() {
     let t: { id: number; total: number } | null = null
@@ -118,9 +119,11 @@ function CargarSaldo({ e, fac, onCerrar, onListo }: { e: Evento; fac: EstadoFact
     <label className="campo">¿Cuánto deja el organizador?<input id="ev-monto" type="number" min={1} inputMode="numeric" value={monto} onChange={(x) => setMonto(x.target.value)} placeholder="$" autoFocus /></label>
     <div className="campo">Medio de pago<div className="opts" id="ev-medios">{lista.map((m) => <button key={m.nombre} type="button" className="opt" aria-pressed={elegido === m.nombre} onClick={() => setMedio(m.nombre)}>{m.nombre}</button>)}</div></div>
     {fac?.activa && <div className="campo">Factura ARCA
-      <div className="opts"><button type="button" className="opt" aria-pressed={!facturar} disabled={obligada} onClick={() => setConFactura(false)}>Sin factura</button>
-        <button type="button" className="opt" aria-pressed={facturar} onClick={() => setConFactura(true)}>Con factura C</button></div>
-      {obligada && <small className="muted">Con {elegido} va siempre con factura. Después de cobrar te pide los datos.</small>}</div>}
+      <div className="opts" id="ev-factura"><button type="button" className="opt" aria-pressed={!facturar} onClick={() => setConFactura(false)}>Facturar después</button>
+        <button type="button" className="opt" aria-pressed={facturar} onClick={() => setConFactura(true)}>Facturar ahora</button></div>
+      <small className="muted">{facturar ? 'Después de cobrar te pide los datos de la factura.' : electronico
+        ? `Con ${elegido} tiene que llevar factura: queda en «Facturas pendientes» (en Caja) y la hacés cuando termine el evento.`
+        : 'Si después hace falta, la hacés desde Caja.'}</small></div>}
     <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>Entra a la caja como una venta. Lo que consuman las mesas del evento sale de este saldo y no se vuelve a cobrar.</p>
   </Modal>
 }
