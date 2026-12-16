@@ -5,15 +5,17 @@ import { plata } from './formato'
 
 /** Eventos con saldo cargado: el organizador deja una plata y las mesas del evento consumen de ahí. */
 export interface EventoMesa { id: number; nombre: string; estado: string }
+export interface EventoItem { id: number; producto_id: number | null; insumo_id: number | null; nombre: string; unidad: string; cantidad: number; costo_unit: number; precio_unit: number; gasto: boolean; gasto_id: number | null }
 export interface Evento {
   id: number; nombre: string; organizador: string | null; telefono: string | null; nota: string | null; fecha: string
   estado: 'abierto' | 'cerrado'; creado: string; sobrante: number | null
   depositado: number; cobrado: number; abierto: number; disponible: number; saldo: number
+  paquete: number; paquete_costo: number; items: EventoItem[]
   mesas: EventoMesa[]; depositos: { id: number; total: number; medio: string; hora: string }[]
 }
 
 /** Cuánto se usó del saldo, en %, para la barrita (más de 100: se pasaron) */
-export const usoPct = (e: Evento) => Number(e.depositado) > 0 ? Math.round((Number(e.cobrado) + Number(e.abierto)) / Number(e.depositado) * 100) : 0
+export const usoPct = (e: Evento) => Number(e.depositado) > 0 ? Math.round((Number(e.cobrado) + Number(e.abierto) + Number(e.paquete ?? 0)) / Number(e.depositado) * 100) : 0
 export const tonoEvento = (e: Evento) => usoPct(e) >= 100 ? 'crit' : usoPct(e) >= 80 ? 'warn' : 'ok'
 
 /** Los eventos (abiertos y los cerrados de los últimos 30 días), al día. Avisa (Chichito) al 80 % y al terminarse el saldo. */

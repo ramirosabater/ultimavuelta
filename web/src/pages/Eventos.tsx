@@ -1,17 +1,20 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useAuth } from '../auth/AuthProvider'
+import { costoPorcion } from '../components/stock'
 import { rpc, tabla, useConsulta } from '../lib/datos'
 import { supabase } from '../lib/supabase'
 import { fecha, hhmm, plata } from '../lib/formato'
-import type { MedioPago, Mesa } from '../lib/tipos'
+import type { Insumo, MedioPago, Mesa, Producto, RecetaItem } from '../lib/tipos'
 import { type EstadoFacturacion } from '../lib/factura'
 import { Cabeza, Modal, Pill, Vacio, useAccion } from '../components/ui'
 import { FacturarTicket } from '../components/facturas'
-import { tonoEvento, usoPct, useEventos, type Evento } from '../lib/eventos'
+import { tonoEvento, usoPct, useEventos, type Evento, type EventoItem } from '../lib/eventos'
 
 /** Salón → Eventos: el organizador deja una plata, se le asignan mesas y lo que consumen sale de ese saldo. */
 export default function Eventos() {
   const { lista, recargar } = useEventos(true)
-  const [ventana, setVentana] = useState<null | { t: 'nuevo' } | { t: 'editar' | 'saldo' | 'mesas'; e: Evento }>(null)
+  const [ventana, setVentana] = useState<null | { t: 'nuevo' } | { t: 'editar' | 'saldo' | 'mesas' | 'paquete'; e: Evento; nuevo?: boolean; monto?: number }>(null)
+  const { gestion } = useAuth()
   const [facturar, setFacturar] = useState<{ id: number; total: number } | null>(null)
   const fac = useConsulta(() => rpc<EstadoFacturacion | null>('facturacion_estado').catch(() => null))
   const { correr, ocupado } = useAccion()
@@ -27,23 +30,25 @@ export default function Eventos() {
     <Cabeza etiqueta="Salón" titulo="Eventos"><button className="btn pri" id="ev-nuevo" onClick={() => setVentana({ t: 'nuevo' })}>＋ Nuevo evento</button></Cabeza>
     <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', maxWidth: '78ch' }}>El organizador deja una plata (se cobra y se factura como cualquier venta). Le asignás las mesas del evento y todo lo que consumen sale de ese saldo cuando las cobrás. Avisa al 80 % y cuando se termina; lo que pase se cobra aparte. Al cerrar, lo que sobra queda para el bar.</p>
     {lista == null ? <p className="cargando">Cargando eventos…</p> : !abiertos.length ? <Vacio>No hay eventos abiertos. Tocá «Nuevo evento» para armar uno.</Vacio>
-      : <div className="ev-lista">{abiertos.map((e) => <TarjetaEvento key={e.id} e={e} ocupado={ocupado}
-        onSaldo={() => setVentana({ t: 'saldo', e })} onMesas={() => setVentana({ t: 'mesas', e })} onEditar={() => setVentana({ t: 'editar', e })} onCerrar={() => cerrar(e)} />)}</div>}
+      : <div className="ev-lista">{abiertos.map((e) => <TarjetaEvento key={e.id} e={e} ocupado={ocupado} gestion={gestion} onPaquete={() => setVentana({ t: 'paquete', e })}
+        onSaldo={() => setVentana({ t: 'saldo', e, monto: Number(e.saldo) < 0 ? -Number(e.saldo) : undefined })} onMesas={() => setVentana({ t: 'mesas', e })} onEditar={() => setVentana({ t: 'editar', e })} onCerrar={() => cerrar(e)} />)}</div>}
     {cerrados.length > 0 && <><h3 style={{ margin: '22px 0 8px' }}>Cerrados (últimos 30 días)</h3>
       <div className="tabla-wrap"><table className="tabla"><thead><tr><th>Evento</th><th>Fecha</th><th className="num">Cargado</th><th className="num">Consumido</th><th className="num">Sobró</th></tr></thead>
         <tbody>{cerrados.map((e) => <tr key={e.id}><td><b>{e.nombre}</b>{e.organizador && <small className="muted"> · {e.organizador}</small>}</td><td>{fecha(e.fecha)}</td>
           <td className="num">{plata(Number(e.depositado))}</td><td className="num">{plata(Number(e.cobrado))}</td><td className="num">{plata(Number(e.sobrante ?? 0))}</td></tr>)}</tbody></table></div></>}
-    {ventana?.t === 'nuevo' && <FormEvento onCerrar={() => setVentana(null)} onListo={(id, nombre) => { recargar(); setVentana(null); setTimeout(() => setVentana({ t: 'saldo', e: { id, nombre } as Evento }), 50) }} />}
+    {ventana?.t === 'nuevo' && <FormEvento onCerrar={() => setVentana(null)} onListo={(id, nombre) => { recargar(); setVentana(null); setTimeout(() => setVentana(gestion ? { t: 'paquete', e: { id, nombre, items: [] } as unknown as Evento, nuevo: true } : { t: 'saldo', e: { id, nombre } as Evento }), 50) }} />}
+    {ventana?.t === 'paquete' && <Paquete e={ventana.e} nuevo={ventana.nuevo} onCerrar={() => { const v = ventana; setVentana(null); if (v.nuevo) setTimeout(() => setVentana({ t: 'saldo', e: v.e }), 50) }}
+      onListo={(precio) => { recargar(); const v = ventana; setVentana(null); if (v.nuevo) setTimeout(() => setVentana({ t: 'saldo', e: v.e, monto: precio }), 50) }} />}
     {ventana?.t === 'editar' && <FormEvento e={ventana.e} onCerrar={() => setVentana(null)} onListo={() => { recargar(); setVentana(null) }} />}
-    {ventana?.t === 'saldo' && <CargarSaldo e={ventana.e} fac={fac.datos ?? null} onCerrar={() => setVentana(null)}
+    {ventana?.t === 'saldo' && <CargarSaldo e={ventana.e} monto={ventana.monto} fac={fac.datos ?? null} onCerrar={() => setVentana(null)}
       onListo={(t, conFactura) => { recargar(); setVentana(null); if (conFactura) setFacturar(t) }} />}
     {ventana?.t === 'mesas' && <MesasEvento e={ventana.e} onCerrar={() => setVentana(null)} onListo={() => { recargar(); setVentana(null) }} />}
     {facturar && <FacturarTicket ticket={facturar.id} total={facturar.total} tope={fac.datos?.tope ?? 10000000} onCerrar={() => setFacturar(null)} onListo={() => recargar()} />}
   </>
 }
 
-function TarjetaEvento({ e, ocupado, onSaldo, onMesas, onEditar, onCerrar }: { e: Evento; ocupado: boolean; onSaldo: () => void; onMesas: () => void; onEditar: () => void; onCerrar: () => void }) {
-  const p = usoPct(e), tono = tonoEvento(e), consumido = Number(e.cobrado) + Number(e.abierto)
+function TarjetaEvento({ e, ocupado, gestion, onPaquete, onSaldo, onMesas, onEditar, onCerrar }: { e: Evento; ocupado: boolean; gestion: boolean; onPaquete: () => void; onSaldo: () => void; onMesas: () => void; onEditar: () => void; onCerrar: () => void }) {
+  const p = usoPct(e), tono = tonoEvento(e), consumido = Number(e.cobrado) + Number(e.abierto) + Number(e.paquete ?? 0)
   return <section className={`panel ev-card ${tono}`} id={`ev-${e.id}`}>
     <div className="fila" style={{ alignItems: 'flex-start' }}>
       <div className="grow">
@@ -65,10 +70,16 @@ function TarjetaEvento({ e, ocupado, onSaldo, onMesas, onEditar, onCerrar }: { e
       <span className="muted" style={{ fontSize: 13 }}>Mesas:</span>
       {e.mesas.length ? e.mesas.map((m) => <Pill key={m.id} tono={m.estado === 'libre' ? '' : 'acc'}>{m.nombre}</Pill>) : <span className="muted" style={{ fontSize: 13 }}>ninguna todavía</span>}
     </div>
+    {e.items.length > 0 && <div className="ev-paquete" id={`ev-paq-${e.id}`}>
+      <div className="fila"><b className="grow">📦 Paquete</b><span className="mono">{plata(Number(e.paquete))}</span></div>
+      <small className="muted">{e.items.map((i) => `${Number(i.cantidad).toLocaleString('es-AR')} ${i.unidad === 'u.' ? '' : `${i.unidad} `}${i.nombre}`).join(' · ')}</small>
+      {gestion && <small style={{ display: 'block', marginTop: 2 }}>Costo {plata(Number(e.paquete_costo))} · <b>ganancia {plata(Number(e.paquete) - Number(e.paquete_costo))}</b></small>}
+    </div>}
     {e.depositos.length > 0 && <small className="muted" style={{ display: 'block', marginTop: 6 }}>Cargas: {e.depositos.map((d) => `${plata(Number(d.total))} (${d.medio}, ${hhmm(d.hora)})`).join(' · ')}</small>}
     <div className="fila" style={{ flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
       <button className="btn pri" onClick={onSaldo}>＋ Cargar saldo</button>
       <button className="btn" onClick={onMesas}>Asignar mesas</button>
+      {gestion && <button className="btn" onClick={onPaquete}>{e.items.length ? 'Editar paquete' : '📦 Armar paquete'}</button>}
       <span className="grow" />
       <button className="btn ghost" disabled={ocupado} onClick={onCerrar}>Cerrar evento</button>
     </div>
@@ -97,10 +108,10 @@ function FormEvento({ e, onCerrar, onListo }: { e?: Evento; onCerrar: () => void
   </Modal>
 }
 
-function CargarSaldo({ e, fac, onCerrar, onListo }: { e: Evento; fac: EstadoFacturacion | null; onCerrar: () => void; onListo: (t: { id: number; total: number }, conFactura: boolean) => void }) {
+function CargarSaldo({ e, fac, monto: montoInicial, onCerrar, onListo }: { e: Evento; fac: EstadoFacturacion | null; monto?: number; onCerrar: () => void; onListo: (t: { id: number; total: number }, conFactura: boolean) => void }) {
   const medios = useConsulta(() => tabla<MedioPago[]>(supabase.from('medios_pago').select('*').eq('activo', true).order('orden')))
   const lista = (medios.datos ?? []).filter((m) => m.nombre !== 'Cuenta corriente')
-  const [monto, setMonto] = useState('')
+  const [monto, setMonto] = useState(montoInicial ? String(Math.round(montoInicial)) : '')
   const [medio, setMedio] = useState('')
   const [conFactura, setConFactura] = useState<boolean | null>(null)
   const { correr, ocupado } = useAccion()
@@ -148,5 +159,68 @@ function MesasEvento({ e, onCerrar, onListo }: { e: Evento; onCerrar: () => void
     {!mesas.datos ? <p className="cargando">Cargando…</p> : <div className="chips" id="ev-mesas">{ms.map((m) => <button key={m.id} type="button" className="chip" aria-pressed={sel.has(m.id)}
       onClick={() => setSel((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })}>
       {m.tipo === 'mesa' ? `Mesa ${m.numero}` : m.nombre}{m.estado !== 'libre' ? ' ·' : ''}</button>)}</div>}
+  </Modal>
+}
+
+/** El paquete del evento: productos de la carta, artículos del stock o cosas nuevas, con lo que le sale al bar y lo que se les cobra */
+interface FilaPaq { key: string; id?: number; producto_id: number | null; insumo_id: number | null; nombre: string; unidad: string; nuevo: boolean; cantidad: string; costo: string; precio: string; gasto: boolean }
+const UNIDADES = ['u.', 'kg', 'L', 'ml', 'g', 'docena', 'hora', 'servicio']
+let claves = 0
+
+function Paquete({ e, nuevo, onCerrar, onListo }: { e: Evento; nuevo?: boolean; onCerrar: () => void; onListo: (precio: number) => void }) {
+  const base = useConsulta(async () => {
+    const [prods, ins, rec] = await Promise.all([
+      tabla<Producto[]>(supabase.from('productos').select('*').eq('activo', true).order('nombre')),
+      tabla<Insumo[]>(supabase.from('insumos').select('*').eq('activo', true).order('nombre')),
+      tabla<RecetaItem[]>(supabase.from('receta_items').select('*')),
+    ])
+    return { prods, ins, rec }
+  })
+  const [filas, setFilas] = useState<FilaPaq[]>(() => (e.items ?? []).map((i: EventoItem) => ({ key: `k${claves++}`, id: i.id, producto_id: i.producto_id, insumo_id: i.insumo_id, nombre: i.nombre, unidad: i.unidad,
+    nuevo: false, cantidad: String(Number(i.cantidad)), costo: String(Number(i.costo_unit)), precio: String(Number(i.precio_unit)), gasto: i.gasto })))
+  const { correr, ocupado } = useAccion()
+  const costoProd = useMemo(() => (id: number) => { const r = (base.datos?.rec ?? []).filter((x) => x.producto_id === id); return r.length ? Math.round(costoPorcion(r, base.datos!.ins)) : 0 }, [base.datos])
+  const set = (k: string, c: Partial<FilaPaq>) => setFilas((fs) => fs.map((f) => f.key === k ? { ...f, ...c } : f))
+  function agregar(v: string) {
+    if (!v || !base.datos) return
+    if (v === 'nuevo') { setFilas((fs) => [...fs, { key: `k${claves++}`, producto_id: null, insumo_id: null, nombre: '', unidad: 'u.', nuevo: true, cantidad: '1', costo: '', precio: '', gasto: true }]); return }
+    const id = Number(v.slice(1))
+    if (v[0] === 'p') { const p = base.datos.prods.find((x) => x.id === id)!; setFilas((fs) => [...fs, { key: `k${claves++}`, producto_id: id, insumo_id: null, nombre: p.nombre, unidad: 'u.', nuevo: false, cantidad: '1', costo: String(costoProd(id)), precio: String(Number(p.precio)), gasto: false }]) }
+    else { const i = base.datos.ins.find((x) => x.id === id)!; setFilas((fs) => [...fs, { key: `k${claves++}`, producto_id: null, insumo_id: id, nombre: i.nombre, unidad: i.unidad, nuevo: false, cantidad: '1', costo: String(Math.round(Number(i.costo) * 100) / 100), precio: '', gasto: false }]) }
+  }
+  const n = (x: string) => Number(String(x).replace(',', '.')) || 0
+  const totC = filas.reduce((s, f) => s + n(f.cantidad) * n(f.costo), 0), totP = filas.reduce((s, f) => s + n(f.cantidad) * n(f.precio), 0)
+  const mal = filas.some((f) => !(n(f.cantidad) > 0) || (f.nuevo && f.nombre.trim().length < 2))
+  async function guardar() {
+    const items = filas.map((f) => ({ id: f.id ?? null, producto_id: f.producto_id, insumo_id: f.insumo_id, nuevo: f.nuevo ? { nombre: f.nombre.trim(), unidad: f.unidad } : null,
+      cantidad: n(f.cantidad), costo_unit: n(f.costo), precio_unit: n(f.precio), gasto: f.gasto }))
+    if (await correr(() => rpc('guardar_paquete_evento', { p_evento: e.id, p_items: items }), 'Paquete guardado')) onListo(totP)
+  }
+  return <Modal titulo={`Paquete · ${e.nombre}`} onCerrar={onCerrar} ancho={880}
+    pie={<><div className="grow ev-paq-tot"><span>Les sale <b className="mono">{plata(totP)}</b></span><span className="muted">Me sale <b className="mono">{plata(totC)}</b></span>
+      <span className={totP - totC >= 0 ? '' : 'crit'}>Gano <b className="mono">{plata(totP - totC)}</b></span></div>
+      <button className="btn pri" id="paq-guardar" disabled={ocupado || mal} onClick={guardar}>{nuevo ? 'Guardar y cargar saldo' : 'Guardar'}</button></>}>
+    <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>Lo que incluye el evento, aparte de lo que pidan en las mesas. El total (lo que les sale) se descuenta del saldo. Marcá <b>Gasto</b> en lo que compraste para el evento: queda en Gastos → Por pagar. Los artículos nuevos quedan guardados en Stock. Al cerrar el evento se descuenta el stock.</p>
+    {!base.datos ? <p className="cargando">Cargando…</p> : <>
+      <select id="paq-agregar" value="" onChange={(x) => agregar(x.target.value)} style={{ marginBottom: 10, maxWidth: 420 }}>
+        <option value="">＋ Agregar…</option>
+        <option value="nuevo">✏️ Artículo nuevo (queda en Stock)</option>
+        <optgroup label="Productos de la carta">{base.datos.prods.map((p) => <option key={p.id} value={`p${p.id}`}>{p.nombre} · {plata(p.precio)}</option>)}</optgroup>
+        <optgroup label="Artículos del stock">{base.datos.ins.map((i) => <option key={i.id} value={`i${i.id}`}>{i.nombre} ({i.unidad})</option>)}</optgroup>
+      </select>
+      {!filas.length ? <Vacio>Todavía no hay nada en el paquete.</Vacio> : <div className="tabla-wrap"><table className="tabla ev-paq">
+        <thead><tr><th>Qué</th><th className="num">Cantidad</th><th className="num">Me sale c/u</th><th className="num">Les sale c/u</th><th className="num">Total</th><th>Gasto</th><th /></tr></thead>
+        <tbody>{filas.map((f) => <tr key={f.key}>
+          <td>{f.nuevo ? <div className="fila" style={{ gap: 4 }}><input aria-label="Nombre del artículo nuevo" placeholder="Ej.: Torta, DJ, globos" maxLength={80} value={f.nombre} onChange={(x) => set(f.key, { nombre: x.target.value })} style={{ minWidth: 140 }} />
+              <select aria-label="Unidad" value={f.unidad} onChange={(x) => set(f.key, { unidad: x.target.value })}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select></div>
+            : <><b>{f.nombre}</b><small className="muted"> {f.producto_id ? '· carta' : `· stock (${f.unidad})`}</small></>}</td>
+          <td className="num"><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Cantidad de ${f.nombre}`} value={f.cantidad} onChange={(x) => set(f.key, { cantidad: x.target.value })} style={{ width: 80 }} /></td>
+          <td className="num"><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Costo de ${f.nombre}`} value={f.costo} onChange={(x) => set(f.key, { costo: x.target.value })} style={{ width: 100 }} placeholder="$" /></td>
+          <td className="num"><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Precio de ${f.nombre}`} value={f.precio} onChange={(x) => set(f.key, { precio: x.target.value })} style={{ width: 100 }} placeholder="$" /></td>
+          <td className="num mono">{plata(n(f.cantidad) * n(f.precio))}<br /><small className="muted">costo {plata(n(f.cantidad) * n(f.costo))}</small></td>
+          <td><label className="check" title="Cargar el costo como gasto (Gastos → Por pagar)"><input type="checkbox" checked={f.gasto} onChange={(x) => set(f.key, { gasto: x.target.checked })} /> Gasto</label></td>
+          <td><button type="button" className="btn sm ghost" aria-label={`Sacar ${f.nombre}`} onClick={() => setFilas((fs) => fs.filter((y) => y.key !== f.key))}>✕</button></td>
+        </tr>)}</tbody></table></div>}
+    </>}
   </Modal>
 }

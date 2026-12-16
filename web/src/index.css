@@ -536,3 +536,7 @@ tr.clic:hover td { background: var(--sunk); }
 .ev-banda { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .ev-banda a { display: flex; flex-direction: column; gap: 3px; min-width: 220px; flex: 1; padding: 8px 12px; border: 2px solid var(--ink, #000); border-radius: 12px; text-decoration: none; color: inherit; background: var(--card, #fff); }
 .ev-banda a.warn { background: #fff3c4; } .ev-banda a.crit { background: #ffd9d6; }
+.ev-paquete { margin: 8px 0 2px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.ev-paq input, .ev-paq select { padding: 6px 8px; }
+.ev-paq-tot { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.ev-paq-tot .crit b { color: var(--crit, #c62828); }
