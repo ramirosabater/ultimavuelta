@@ -89,9 +89,12 @@ function MesaForm({ mesa, siguiente, onCerrar, onListo }: { mesa: Mesa | null; s
       <span className="grow" /><button className="btn pri" disabled={ocupado} onClick={async () => {
         const fila: { numero: number; zona: string; flexible?: boolean } = { numero: Math.round(Number(numero)), zona }
         if (flexible || mesa?.flexible) fila.flexible = flexible
+        // Cambiarle el número a una mesa que ya existe: su QR impreso pasa a decir el número nuevo
+        if (mesa && fila.numero !== mesa.numero && !window.confirm(`¿Cambiar la mesa ${mesa.numero} por ${fila.numero}?\n\nEl QR que está pegado en la mesa ${mesa.numero} va a pasar a decir «Mesa ${fila.numero}» (los clientes que lo escaneen van a pedir para la ${fila.numero}).\n\nSi lo que querés es una mesa nueva, cancelá y tocá «＋ Nueva mesa».`)) return
         if (await correr(async () => { if (!(fila.numero > 0)) throw new Error('Número inválido.'); const { error } = mesa ? await supabase.from('mesas').update(fila).eq('id', mesa.id) : await supabase.from('mesas').insert(fila); if (error) throw new Error(error.code === '23505' ? 'Ya hay una mesa con ese número.' : /flexible/.test(error.message) ? 'Falta pegar en Supabase la actualización 16-mesas-flexibles.sql.' : error.message) }, 'Mesa guardada')) onListo()
       }}>Guardar</button></>}>
-    <div className="two"><label className="campo">Número<input id="ms-num" type="number" min={1} inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value)} autoFocus /></label>
+    {mesa && <div className="aviso" style={{ marginTop: 0 }}>Estás editando la <b>mesa {mesa.numero}</b>. Si le cambiás el número, su QR impreso pasa a llevar a la mesa nueva. Para agregar otra mesa usá «＋ Nueva mesa».</div>}
+    <div className="two"><label className="campo">Número<input id="ms-num" type="number" min={1} inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value)} autoFocus={!mesa} /></label>
       <div className="campo">Dónde está<div className="opts" id="ms-zona">{SECTORES.map((x) => <button key={x.s} type="button" className="opt" aria-pressed={zona === x.zona} onClick={() => setZona(x.zona)}>{x.s === 'adentro' ? '🏠' : '☀️'} {x.nombre}</button>)}</div></div></div>
     <div className="campo">Tipo<div className="opts" id="ms-tipo">
       <button type="button" className="opt" aria-pressed={!flexible} onClick={() => setFlexible(false)}>📌 Fija<small className="muted" style={{ display: 'block', fontWeight: 400 }}>está siempre</small></button>
