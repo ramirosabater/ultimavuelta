@@ -156,3 +156,16 @@ body.body-madera { background: #1f130b; }
 .madera.navidad .pub-sec h2::after { background: repeating-linear-gradient(-45deg, #d7262b 0 9px, #fffaf0 9px 14px, #1f8a3a 14px 23px, #fffaf0 23px 28px); }
 .madera.navidad .pub-cats button[aria-pressed="true"] { background: #1f8a3a; }
 .madera.navidad .pub-promos { background: #ffe9a8; box-shadow: 3px 3px 0 #1f8a3a; }
+
+/* Lo que lleva pedido la mesa */
+.pub-cuenta { margin: 10px 0 12px; border: 2px solid #f6c343; border-radius: 14px; background: rgba(0, 0, 0, .35); color: #f6ead2; padding: 0 14px; }
+.pub-cuenta summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; font-weight: 700; font-size: 16px; list-style: none; }
+.pub-cuenta summary::-webkit-details-marker { display: none; }
+.pub-cuenta summary span { flex: 1; }
+.pub-cuenta summary::after { content: '▾'; opacity: .7; }
+.pub-cuenta[open] summary::after { content: '▴'; }
+.pub-cuenta summary b { color: #f6c343; font-size: 18px; }
+.pub-cuenta .fila { display: flex; gap: 8px; padding: 3px 0; font-size: 14.5px; }
+.pub-cuenta-lista { border-top: 1px dashed rgba(246, 234, 210, .35); padding-top: 6px; }
+.pub-cuenta-tot { border-top: 1px dashed rgba(246, 234, 210, .35); margin-top: 4px; padding-top: 6px !important; font-size: 16px !important; }
+.pub-cuenta small { display: block; padding-bottom: 10px; }

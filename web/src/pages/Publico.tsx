@@ -14,8 +14,9 @@ interface CartaQR {
   local: string; bajada: string; mesa: number | null; solo_ver?: boolean; nombre_cuenta?: string | null
   pedidos_qr?: boolean   // false: pedidos por QR en pausa (se toman en la mesa)
   categorias: { nombre: string; productos: Prod[] }[]
-  pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number }[] }[]
+  pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number; precio?: number; promo?: string | null }[] }[]
   llamado: boolean; cuenta?: boolean
+  gastado?: number; pagado?: number   // lo que llevan pedido (confirmado) y lo que ya pagaron a cuenta
 }
 const FIRMA: Record<string, string> = { Cervezas: 'artesanales', Tragos: 'para dar vueltas' }
 
@@ -200,6 +201,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   return <div className={`madera${NAVIDAD ? ' navidad' : ''}`}>{NAVIDAD && <Nieve />}<div className="pub">
     {cabeza(c.mesa, c.bajada)}
     {NAVIDAD && <div className="nav-cartel" id="nav-cartel"><span aria-hidden="true">🎄</span> ¡Felices fiestas! <span aria-hidden="true">🥂</span></div>}
+    {!ver && <TuCuenta c={c} />}
     {activos.length > 0 && <section className="pub-pedidos">{activos.map((p) => <div key={p.id} className={`pub-ped ${p.estado}`}>
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
@@ -276,4 +278,27 @@ function DondeEstas({ mesas, cargar, donde, setDonde, nombre, setNombre }: {
       <small className="pub-donde-t" style={{ display: 'block', marginTop: 6 }}>El número está en la mesa. Si no lo encontrás, llamá al mozo.</small>
     </>}
   </div>
+}
+
+/** Lo que lleva pedido la mesa, con precios, y cuánto van gastando (se puede seguir pidiendo) */
+function TuCuenta({ c }: { c: CartaQR }) {
+  const conf = c.pedidos.filter((p) => p.confirmado)
+  if (!conf.length || c.gastado == null) return null
+  const g = new Map<string, { nombre: string; cantidad: number; precio: number; promo?: string | null }>()
+  for (const p of conf) for (const i of p.items) {
+    const k = `${i.nombre}|${i.precio ?? 0}|${i.promo ?? ''}`; const x = g.get(k)
+    if (x) x.cantidad += i.cantidad; else g.set(k, { nombre: i.nombre, cantidad: i.cantidad, precio: Number(i.precio ?? 0), promo: i.promo })
+  }
+  const pagado = Number(c.pagado ?? 0), gastado = Number(c.gastado)
+  const esperando = c.pedidos.filter((p) => !p.confirmado).length
+  return <details className="pub-cuenta" id="pub-cuenta">
+    <summary><span>🧾 Lo que llevan pedido</span><b className="mono">{plata(gastado - pagado)}</b></summary>
+    <div className="pub-cuenta-lista">{[...g.values()].map((i) => <div key={`${i.nombre}${i.precio}${i.promo}`} className="fila">
+      <span className="grow">{i.cantidad}× {i.nombre}{i.promo && <small className="muted"> · {i.promo}</small>}</span>
+      <span className="mono">{i.precio ? plata(i.cantidad * i.precio) : i.promo ? 'promo' : 'sin cargo'}</span></div>)}</div>
+    {pagado > 0 && <div className="fila muted"><span className="grow">Ya pagaron</span><span className="mono">−{plata(pagado)}</span></div>}
+    <div className="fila pub-cuenta-tot"><span className="grow">Total hasta ahora</span><b className="mono">{plata(gastado - pagado)}</b></div>
+    {esperando > 0 && <small className="muted">No incluye {esperando === 1 ? 'el pedido que' : `los ${esperando} pedidos que`} todavía tiene que confirmar la moza.</small>}
+    <small className="muted" style={{ display: 'block', marginTop: 4 }}>Podés seguir pidiendo: se suma a esta cuenta. Cuando quieran irse, tocá «Pedir la cuenta».</small>
+  </details>
 }
