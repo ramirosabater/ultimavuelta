@@ -7,7 +7,7 @@ import { Area, BarrasValor, Bloque, Dona, Kpi, Mosaicos, Podio, Variacion, color
 import type { MesasRinde } from './Resumen'
 
 interface Ventas {
-  kpi: { ventas: number; eventos?: number; n_eventos?: number; unidades: number; mesas: number; ticket_prom: number | null; cubiertos: number; por_cubierto: number | null; permanencia: number | null; cocina_prom: number | null; cocina_tarde: number | null; barra_prom: number | null; barra_tarde: number | null; cocina_limite?: number; barra_limite?: number }
+  kpi: { ventas: number; eventos?: number; n_eventos?: number; parciales?: number; unidades: number; mesas: number; ticket_prom: number | null; cubiertos: number; por_cubierto: number | null; permanencia: number | null; cocina_prom: number | null; cocina_tarde: number | null; barra_prom: number | null; barra_tarde: number | null; cocina_limite?: number; barra_limite?: number }
   factura?: { con: number; n_con: number; sin: number; n_sin: number; pendiente: number; n_pendiente: number; activa: boolean; ambiente: string | null }
   prev: { ventas: number; unidades: number; mesas: number; ticket_prom: number | null; por_cubierto: number | null } | null
   serie: { titulo: string; puntos: { l: string; v: number }[] }
@@ -40,7 +40,7 @@ export default function TableroVentas() {
     <BarraFiltros F={F} setF={setF} claves={CLAVES} />
     {error ? <div className="aviso bad">{error}</div> : !r ? <p className="cargando">Calculando…</p> : <div style={{ opacity: cargando ? 0.6 : 1 }}>
       <div className="kpis">
-        <Kpi titulo="Ventas" icono="💰" color={color(0)} valor={<span title={plata(r.kpi.ventas)}>{plataCorta(Number(r.kpi.ventas))}</span>} chispa={r.serie.puntos.map((x) => Number(x.v))} pie={<>{v(r.kpi.ventas, r.prev?.ventas)}{Number(r.kpi.eventos) > 0 && <div id="tv-eventos">🎉 incluye {plata(Number(r.kpi.eventos))} de eventos</div>}</>} />
+        <Kpi titulo="Ventas" icono="💰" color={color(0)} valor={<span title={plata(r.kpi.ventas)}>{plataCorta(Number(r.kpi.ventas))}</span>} chispa={r.serie.puntos.map((x) => Number(x.v))} pie={<>{v(r.kpi.ventas, r.prev?.ventas)}{Number(r.kpi.eventos) > 0 && <div id="tv-eventos">🎉 incluye {plata(Number(r.kpi.eventos))} de eventos</div>}{Number(r.kpi.parciales) > 0 && <div id="tv-parciales">✂️ incluye {plata(Number(r.kpi.parciales))} de pagos parciales</div>}</>} />
         <Kpi titulo="Mesas cobradas" icono="🍽️" color={color(1)} valor={r.kpi.mesas} pie={<>{v(r.kpi.mesas, r.prev?.mesas)} {r.kpi.unidades} productos</>} />
         <Kpi titulo="Ticket promedio" icono="🧾" color={color(2)} valor={r.kpi.ticket_prom ? plata(r.kpi.ticket_prom) : '—'} pie={r.kpi.ticket_prom ? v(r.kpi.ticket_prom, r.prev?.ticket_prom) : undefined} />
         <Kpi titulo="Por cubierto" icono="👤" color={color(3)} valor={r.kpi.por_cubierto ? plata(r.kpi.por_cubierto) : '—'} pie={r.kpi.por_cubierto ? <>{v(r.kpi.por_cubierto, r.prev?.por_cubierto)} {r.kpi.cubiertos} personas</> : undefined} />

@@ -112,6 +112,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `40-qr-gastado.sql` | En el QR de la mesa se ve lo que llevan pedido, con precios, y el total hasta ahora (y se sigue pudiendo pedir). Se puede pegar más de una vez |
 | `41-regalo-despues.sql` | 2x1 / 3x2 por mesa: piden 1 y la de regalo la piden después desde el QR (sale $0). Se puede pegar más de una vez |
 | `42-tablero-eventos.sql` | El tablero de Ventas suma lo que entró por eventos (señas y saldos), sin contarlo como mesa. Se puede pegar más de una vez |
+| `43-tablero-parciales.sql` | El tablero de Ventas suma los pagos parciales («Paga una parte»), que antes quedaban afuera. Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.
