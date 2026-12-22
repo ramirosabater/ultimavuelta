@@ -114,6 +114,9 @@ function PromoForm({ promo, cats, prods, onCerrar, onListo }: { promo: Promo | n
     if (!dias.length) { setErr('Elegí al menos un día.'); return }
     if (!items.length) { setErr(tipo === 'combo' ? 'Elegí qué trae el combo.' : 'Elegí a qué productos se aplica.'); return }
     if (tipo === 'precio' && items.some((i) => !(Number(i.precio) >= 0) || i.precio == null)) { setErr('Poné el precio de promo de cada producto.'); return }
+    // Happy hour con un precio más caro que la carta: casi siempre es «2 por $X», que va como combo
+    const caro = tipo === 'precio' ? items.find((i) => { const p = i.producto_id ? prod(i.producto_id) : null; return p && Number(i.precio) >= Number(p.precio) }) : undefined
+    if (caro) { const p = prod(caro.producto_id!)!; setErr(`${p.nombre} sale ${plata(Number(p.precio))} en la carta y le pusiste ${plata(Number(caro.precio))}: así no cambia nada. Si es «2 ${p.nombre} por ${plata(Number(caro.precio))}», elegí arriba 🍔 Combo, agregá ${p.nombre}, poné 2 con el ＋ y el precio del combo.`); return }
     if (tipo === 'porcentaje' && !(Number(valor) > 0 && Number(valor) < 100)) { setErr('Poné el % de descuento (entre 1 y 99).'); return }
     if (tipo === 'combo' && !(Number(valor) > 0)) { setErr('Poné el precio del combo.'); return }
     if (tipo === 'nxm' && !(nm[1] < nm[0])) { setErr('Tienen que pagar menos de los que llevan.'); return }
