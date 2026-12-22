@@ -38,7 +38,26 @@ export function etiquetaPromo(p: PromoViva) {
 }
 
 /** Total estimado de un carrito con los 2x1 / 3x2 aplicados (de cada N, se regalan los más baratos). */
-export function estimarTotal(lineas: { id: number; n: number; precio: number }[], vivas: PromosVivas) {
+export interface RegaloMesa { id: number; promo: string; n: number; m: number; llevan: number; quedan: number; productos: number[] | null }
+/** Total estimado de un carrito con los 2x1 / 3x2 aplicados. Con «previas» (QR de la mesa) se cuenta lo que la mesa ya pidió:
+ *  si pidieron 1 Honey en 2x1, la próxima sale de regalo. */
+export function estimarTotal(lineas: { id: number; n: number; precio: number }[], vivas: PromosVivas, previas?: RegaloMesa[]) {
+  if (previas) {
+    let total = 0, regalo = 0
+    const grupos = new Map<number, number[]>()
+    for (const l of lineas) {
+      total += l.n * l.precio
+      const x = !esCombo(l.id) ? vivas.nxm[String(l.id)] : undefined
+      if (!x) continue
+      const g = grupos.get(x.id) ?? []; for (let i = 0; i < l.n; i++) g.push(l.precio); grupos.set(x.id, g)
+    }
+    for (const [id, ps] of grupos) {
+      const x = Object.values(vivas.nxm).find((v) => v.id === id)!, antes = previas.find((r) => r.id === id)?.llevan ?? 0
+      const libres = Math.floor((antes + ps.length) / x.n) * (x.n - x.m)
+      ps.sort((a, b) => a - b).slice(0, libres).forEach((v) => { regalo += v })
+    }
+    return { total: total - regalo, regalo }
+  }
   let total = 0
   const grupos = new Map<number, { n: number; m: number; precios: number[] }>()
   for (const l of lineas) {

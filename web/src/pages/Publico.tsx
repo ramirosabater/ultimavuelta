@@ -6,7 +6,7 @@ import { NOMBRE } from '../lib/marca'
 import { Grilla } from '../components/Autos'
 import '../carta-qr.css'
 import { temporada } from '../lib/temporada'
-import { conRegalo, esCombo, estimarTotal, etiquetaPromo, idCombo, usePromos } from '../lib/promos'
+import { esCombo, estimarTotal, etiquetaPromo, idCombo, usePromos, type RegaloMesa } from '../lib/promos'
 
 interface Prod { id: number; nombre: string; descripcion: string | null; precio: number; agotado: boolean; foto?: string | null; graduacion?: number | null; ibu?: number | null
   lista?: number; promo?: string; nxm?: string }   // promo: precio de carta tachado y el cartel
@@ -16,6 +16,7 @@ interface CartaQR {
   categorias: { nombre: string; productos: Prod[] }[]
   pedidos: { id: number; hora: string; confirmado: boolean; estado: 'esperando' | 'recibido' | 'preparando' | 'listo' | 'entregado'; items: { nombre: string; cantidad: number; precio?: number; promo?: string | null }[] }[]
   llamado: boolean; cuenta?: boolean
+  regalos?: RegaloMesa[]   // 2x1 a medias: la de regalo la piden cuando quieran
   gastado?: number; pagado?: number   // lo que llevan pedido (confirmado) y lo que ya pagaron a cuenta
 }
 const FIRMA: Record<string, string> = { Cervezas: 'artesanales', Tragos: 'para dar vueltas' }
@@ -143,8 +144,9 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const nombresCat = useMemo(() => categorias.map((k) => k.nombre), [categorias])
   const productos = useMemo(() => Object.fromEntries(categorias.flatMap((k) => k.productos).map((p) => [p.id, p])), [categorias])
   const items = Object.entries(carrito).filter(([, v]) => v.n > 0).map(([id, v]) => ({ p: productos[Number(id)], ...v })).filter((x) => x.p)
-  const { total, regalo } = estimarTotal(items.map((x) => ({ id: x.p.id, n: conRegalo(x.p.id, x.n, vivas), precio: Number(x.p.precio) })), vivas)
-  const itemPedido = (x: (typeof items)[number]) => esCombo(x.p.id) ? { combo_id: -x.p.id, cantidad: x.n, nota: x.nota.trim() || null } : { producto_id: x.p.id, cantidad: conRegalo(x.p.id, x.n, vivas), nota: x.nota.trim() || null }
+  // En el QR, el 2x1 se cuenta con lo que la mesa ya pidió: piden de a una y la segunda sale $0 (ahora o más tarde)
+  const { total, regalo } = estimarTotal(items.map((x) => ({ id: x.p.id, n: x.n, precio: Number(x.p.precio) })), vivas, c?.regalos ?? [])
+  const itemPedido = (x: (typeof items)[number]) => esCombo(x.p.id) ? { combo_id: -x.p.id, cantidad: x.n, nota: x.nota.trim() || null } : { producto_id: x.p.id, cantidad: x.n, nota: x.nota.trim() || null }
   const precioVista = (p: Prod) => p.agotado ? 'Agotado' : <>{p.lista ? <s>{plata(p.lista)}</s> : null}{plata(p.precio)}{p.nxm && <> <span className="pub-promo-tag">{p.nxm}</span></>}</>
   const cuantos = items.reduce((s, x) => s + x.n, 0)
   const sumar = (id: number, d: number) => setCarrito((k) => ({ ...k, [id]: { n: Math.max(0, Math.min(20, (k[id]?.n ?? 0) + d)), nota: k[id]?.nota ?? '' } }))
@@ -239,7 +241,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     {verCarrito && <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setVerCarrito(false) }}><div className="modal" role="dialog" aria-label="Tu pedido">
       <div className="m-h"><h2>Tu pedido</h2><button className="btn sm ghost" onClick={() => setVerCarrito(false)}>Seguir mirando</button></div>
       <div className="m-b">{items.map((x) => <div key={x.p.id} style={{ marginBottom: 12 }}>
-        <div className="fila"><b className="grow">{x.n}× {x.p.nombre}{conRegalo(x.p.id, x.n, vivas) > x.n && <> <span className="pub-promo-tag">{x.p.nxm}: te llevás {conRegalo(x.p.id, x.n, vivas)}</span></>}</b><span className="mono">{plata(x.n * Number(x.p.precio))}</span></div>
+        <div className="fila"><b className="grow">{x.n}× {x.p.nombre}{x.p.nxm && <> <span className="pub-promo-tag">{x.p.nxm}</span></>}</b><span className="mono">{plata(x.n * Number(x.p.precio))}</span></div>
+        {x.p.nxm && regalo === 0 && <div className="pub-ped-desc">🎁 {x.p.nxm}: la de regalo la pueden pedir ahora o más tarde, cuando terminen esta.</div>}
         {x.p.descripcion && <div className="pub-ped-desc">{x.p.descripcion}</div>}
         {(() => {
           const ops = opcionesDe(x.p.descripcion), poner = (nota: string) => setCarrito((k) => ({ ...k, [x.p.id]: { ...k[x.p.id], nota } }))
@@ -283,7 +286,9 @@ function DondeEstas({ mesas, cargar, donde, setDonde, nombre, setNombre }: {
 /** Lo que lleva pedido la mesa, con precios, y cuánto van gastando (se puede seguir pidiendo) */
 function TuCuenta({ c }: { c: CartaQR }) {
   const conf = c.pedidos.filter((p) => p.confirmado)
-  if (!conf.length || c.gastado == null) return null
+  const regalos = (c.regalos ?? []).filter((r) => r.llevan >= r.m)
+  if ((!conf.length && !regalos.length) || c.gastado == null) return null
+  const nombres = (r: RegaloMesa) => (r.productos ?? []).map((id) => c.categorias.flatMap((k) => k.productos).find((p) => p.id === id)?.nombre).filter(Boolean) as string[]
   const g = new Map<string, { nombre: string; cantidad: number; precio: number; promo?: string | null }>()
   for (const p of conf) for (const i of p.items) {
     const k = `${i.nombre}|${i.precio ?? 0}|${i.promo ?? ''}`; const x = g.get(k)
@@ -291,11 +296,12 @@ function TuCuenta({ c }: { c: CartaQR }) {
   }
   const pagado = Number(c.pagado ?? 0), gastado = Number(c.gastado)
   const esperando = c.pedidos.filter((p) => !p.confirmado).length
-  return <details className="pub-cuenta" id="pub-cuenta">
+  return <details className="pub-cuenta" id="pub-cuenta" open>
     <summary><span>🧾 Lo que llevan pedido</span><b className="mono">{plata(gastado - pagado)}</b></summary>
     <div className="pub-cuenta-lista">{[...g.values()].map((i) => <div key={`${i.nombre}${i.precio}${i.promo}`} className="fila">
       <span className="grow">{i.cantidad}× {i.nombre}{i.promo && <small className="muted"> · {i.promo}</small>}</span>
       <span className="mono">{i.precio ? plata(i.cantidad * i.precio) : i.promo ? 'promo' : 'sin cargo'}</span></div>)}</div>
+    {regalos.map((r) => { const ns = nombres(r); return <div key={r.id} className="pub-cuenta-regalo" id="pub-regalo-pend">🎁 <b>Les {r.quedan === 1 ? 'queda 1' : `quedan ${r.quedan}`} de regalo</b> ({r.promo} {r.n}x{r.m}). {r.quedan === 1 ? 'Pedila' : 'Pedilas'} cuando quieran{ns.length ? <>: {ns.length > 4 ? `${ns.slice(0, 4).join(', ')}…` : ns.join(', ')}</> : ''} y sale $0 (mientras dure la promo).</div> })}
     {pagado > 0 && <div className="fila muted"><span className="grow">Ya pagaron</span><span className="mono">−{plata(pagado)}</span></div>}
     <div className="fila pub-cuenta-tot"><span className="grow">Total hasta ahora</span><b className="mono">{plata(gastado - pagado)}</b></div>
     {esperando > 0 && <small className="muted">No incluye {esperando === 1 ? 'el pedido que' : `los ${esperando} pedidos que`} todavía tiene que confirmar la moza.</small>}
