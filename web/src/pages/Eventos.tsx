@@ -8,7 +8,7 @@ import type { Insumo, MedioPago, Mesa, Producto, RecetaItem } from '../lib/tipos
 import { type EstadoFacturacion } from '../lib/factura'
 import { Cabeza, Modal, Pill, Vacio, useAccion } from '../components/ui'
 import { FacturarTicket } from '../components/facturas'
-import { cantItem, etapa, tonoEvento, usoPct, useEventos, type Evento, type EventoItem, type TipoConcepto } from '../lib/eventos'
+import { cantItem, etapa, faltaPagar, pagadoPct, tonoEvento, usoPct, useEventos, type Evento, type EventoItem, type TipoConcepto } from '../lib/eventos'
 
 /** Salón → Eventos: el organizador deja una plata, se le asignan mesas y lo que consumen sale de ese saldo. */
 export default function Eventos() {
@@ -61,13 +61,13 @@ function TarjetaEvento({ e, ocupado, gestion, onPaquete, onSaldo, onMesas, onEdi
       <button className="btn sm ghost" onClick={onEditar}>Ficha</button>
     </div>
     <div className="ev-numeros">
-      <div><small>Cargado</small><b className="mono">{plata(Number(e.depositado))}</b></div>
-      <div><small>Consumido</small><b className="mono">{plata(consumido)}</b></div>
+      <div><small>{faltaPagar(e) ? 'Pagaron' : 'Cargado'}</small><b className="mono">{plata(Number(e.depositado))}</b></div>
+      <div><small>{faltaPagar(e) ? 'Total del evento' : 'Consumido'}</small><b className="mono">{plata(consumido)}</b></div>
       <div className={tono}><small>{Number(e.saldo) >= 0 ? 'Queda' : 'Falta cobrar'}</small><b className="mono">{plata(Math.abs(Number(e.saldo)))}</b></div>
     </div>
-    <div className="ev-barra" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label="Saldo usado"><span className={tono} style={{ width: `${Math.min(100, p)}%` }} /></div>
-    <small className="muted">{Number(e.depositado) > 0 ? `${p} % usado${Number(e.abierto) > 0 ? ` · ${plata(Number(e.abierto))} en mesas todavía sin cobrar` : ''}` : 'Todavía no cargaron saldo.'}
-      {Number(e.saldo) < 0 && Number(e.cobrado) + Number(e.abierto) > 0 && <b style={{ color: 'var(--crit, #b00)' }}> · Lo que pasa del saldo se cobra aparte.</b>}</small>
+    <div className="ev-barra" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={faltaPagar(e) ? 'Pagado' : 'Saldo usado'}><span className={tono} style={{ width: `${Math.min(100, faltaPagar(e) ? pagadoPct(e) : p)}%` }} /></div>
+    <small className="muted">{faltaPagar(e) ? `${pagadoPct(e)} % pagado · el resto (${plata(-Number(e.saldo))}) se les cobra con «Cargar saldo» antes o el día del evento.` : Number(e.depositado) > 0 ? `${p} % usado${Number(e.abierto) > 0 ? ` · ${plata(Number(e.abierto))} en mesas todavía sin cobrar` : ''}` : 'Todavía no cargaron saldo.'}
+      {!faltaPagar(e) && Number(e.saldo) < 0 && Number(e.cobrado) + Number(e.abierto) > 0 && <b style={{ color: 'var(--crit, #b00)' }}> · Lo que pasa del saldo se cobra aparte.</b>}</small>
     <div className="fila" style={{ flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
       <span className="muted" style={{ fontSize: 13 }}>Mesas:</span>
       {e.mesas.length ? e.mesas.map((m) => <Pill key={m.id} tono={m.estado === 'libre' ? '' : 'acc'}>{m.nombre}</Pill>) : <span className="muted" style={{ fontSize: 13 }}>ninguna todavía</span>}

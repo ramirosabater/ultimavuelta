@@ -12,7 +12,7 @@ import { AbrirCuenta, AbrirMesa, CargarPedido, Cobrar, CorregirItem, Items, Move
 import { Cabeza, Modal, Pill, useAccion, useToast } from '../components/ui'
 import { imprimirCuenta } from '../lib/ticket'
 import { NOMBRE } from '../lib/marca'
-import { tonoEvento, usoPct, useEventos } from '../lib/eventos'
+import { faltaPagar, pagadoPct, tonoEvento, usoPct, useEventos } from '../lib/eventos'
 import { PlanoSalon, lugarDe, type Forma, type InfoMesa } from '../components/plano'
 
 type Vista = 'plano' | 'tarjetas'
@@ -165,8 +165,10 @@ export default function Mesas() {
       <PedidosQR /><a className="btn" id="m-carta-cliente" href="/ver-carta" target="_blank" rel="noreferrer" style={{ marginLeft: 8 }} title="Abre la carta tal cual la ve el cliente al escanear el QR">👁️ Carta del cliente</a></Cabeza>
     {abiertosEv.length > 0 && <div className="ev-banda" id="m-eventos">{abiertosEv.map((e) => { const t = tonoEvento(e)
       return <Link key={e.id} to="/eventos" className={t}><span><b>🎉 {e.nombre}</b> · {e.mesas.map((m) => m.nombre).join(', ') || 'sin mesas'}</span>
-        <span className="mono">{Number(e.saldo) >= 0 ? `Queda ${plata(Number(e.saldo))}` : `Se pasaron ${plata(-Number(e.saldo))}`} de {plata(Number(e.depositado))} · {usoPct(e)} %</span>
-        <span className="ev-barra"><span className={t} style={{ width: `${Math.min(100, usoPct(e))}%` }} /></span></Link> })}</div>}
+        {faltaPagar(e)
+          ? <span className="mono">Pagaron {plata(Number(e.depositado))} · falta cobrar {plata(-Number(e.saldo))} · {pagadoPct(e)} % pagado</span>
+          : <span className="mono">{Number(e.saldo) >= 0 ? `Queda ${plata(Number(e.saldo))}` : `Se pasaron ${plata(-Number(e.saldo))}`} de {plata(Number(e.depositado))} · {usoPct(e)} %</span>}
+        <span className="ev-barra"><span className={t} style={{ width: `${Math.min(100, faltaPagar(e) ? pagadoPct(e) : usoPct(e))}%` }} /></span></Link> })}</div>}
 
     {(llamados.length > 0 || qr.length > 0 || listos.length > 0) && <div className="alerts" data-ayuda="avisos">
       {llamados.map((l) => <div key={`l${l.mesa_id}`} className="alert call">

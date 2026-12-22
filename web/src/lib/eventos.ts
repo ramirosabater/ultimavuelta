@@ -19,7 +19,11 @@ export interface Evento {
 
 /** Cuánto se usó del saldo, en %, para la barrita (más de 100: se pasaron) */
 export const usoPct = (e: Evento) => Number(e.depositado) > 0 ? Math.round((Number(e.cobrado) + Number(e.abierto) + Number(e.paquete ?? 0)) / Number(e.depositado) * 100) : 0
-export const tonoEvento = (e: Evento) => usoPct(e) >= 100 ? 'crit' : usoPct(e) >= 80 ? 'warn' : 'ok'
+/** Evento con presupuesto que todavía no se pagó entero (ej.: solo la seña): no es que «se pasaron», es que falta cobrarles */
+export const faltaPagar = (e: Evento) => Number(e.paquete ?? 0) > 0 && Number(e.depositado) < Number(e.paquete)
+export const tonoEvento = (e: Evento) => faltaPagar(e) ? 'acc' : usoPct(e) >= 100 ? 'crit' : usoPct(e) >= 80 ? 'warn' : 'ok'
+/** Cuánto pagaron del total (presupuesto + lo de las mesas), en % */
+export const pagadoPct = (e: Evento) => { const t = Number(e.paquete ?? 0) + Number(e.cobrado) + Number(e.abierto); return t > 0 ? Math.round(Number(e.depositado) / t * 100) : 0 }
 
 /** Los eventos (abiertos y los cerrados de los últimos 30 días), al día. Avisa (Chichito) al 80 % y al terminarse el saldo. */
 export function useEventos(avisar = false) {
@@ -31,7 +35,7 @@ export function useEventos(avisar = false) {
   useEffect(() => {
     if (!avisar || !lista) return
     for (const e of lista) {
-      if (e.estado !== 'abierto' || !(Number(e.depositado) > 0)) continue
+      if (e.estado !== 'abierto' || !(Number(e.depositado) > 0) || faltaPagar(e)) continue   // con el presupuesto sin pagar entero no hay saldo que avisar
       const p = usoPct(e), clave = (n: number) => `uv-evento-${e.id}-${n}`
       for (const tope of [100, 80]) {
         if (p < tope) continue
