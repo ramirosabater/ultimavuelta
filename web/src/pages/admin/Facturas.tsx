@@ -35,7 +35,9 @@ export default function Facturas() {
   }, [d.datos, tipo, buscar])
   const ncDe = (id: number) => (d.datos?.ncs ?? []).filter((x) => x.asociada_id === id && x.estado === 'autorizada')
 
-  const autorizadas = filas.filter((f) => f.estado === 'autorizada')
+  // Las de prueba (homologación) no son plata de verdad: se ven en la lista pero no suman al total
+  const autorizadas = filas.filter((f) => f.estado === 'autorizada' && f.ambiente !== 'homologacion')
+  const pruebas = filas.filter((f) => f.estado === 'autorizada' && f.ambiente === 'homologacion' && f.tipo === 11)
   const totFc = autorizadas.filter((f) => f.tipo === 11).reduce((s, f) => s + Number(f.total), 0)
   const totNc = autorizadas.filter((f) => f.tipo === 13).reduce((s, f) => s + Number(f.total), 0)
 
@@ -51,7 +53,7 @@ export default function Facturas() {
     {d.error ? <div className="aviso bad">{d.error}</div> : !d.datos ? <p className="cargando">Cargando…</p>
       : !filas.length ? <div className="panel vacio" style={{ padding: 20 }}>No hay facturas en esas fechas.</div>
       : <>
-        <p className="muted" style={{ fontSize: 13, margin: '0 0 8px' }}>{autorizadas.filter((f) => f.tipo === 11).length} facturas por {plata(totFc)}{totNc > 0 && <> · notas de crédito por −{plata(totNc)}</>}</p>
+        <p className="muted" style={{ fontSize: 13, margin: '0 0 8px' }}>{autorizadas.filter((f) => f.tipo === 11).length} facturas por {plata(totFc)}{totNc > 0 && <> · notas de crédito por −{plata(totNc)}</>}{pruebas.length > 0 && <> · <b id="fa-pruebas">{pruebas.length} de prueba por {plata(pruebas.reduce((x, f) => x + Number(f.total), 0))} (no cuentan)</b></>}</p>
         <div className="tbl-wrap"><table id="fa-tabla"><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th className="r">Importe</th><th>Estado</th><th className="r" /></tr></thead><tbody>
           {filas.map((f) => {
             const n = f.tipo === 11 ? ncDe(f.id) : [], hechas = n.reduce((s, x) => s + Number(x.total), 0), resto = Number(f.total) - hechas
