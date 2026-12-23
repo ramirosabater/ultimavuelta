@@ -548,3 +548,4 @@ tr.clic:hover td { background: var(--sunk); }
   .ev-numeros > div:last-child { grid-column: 1 / -1; }
   .ev-numeros b { font-size: 17px; overflow-wrap: anywhere; }
 }
+.cl-items { font-size: 13px; color: var(--ink-2, #6b5a4a); margin-top: 2px; line-height: 1.35; }

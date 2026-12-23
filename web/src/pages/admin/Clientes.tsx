@@ -69,6 +69,18 @@ export default function Clientes() {
 
 function DetalleCliente({ c, medios, onCerrar, onEditar, onCambio }: { c: Cliente; medios: MedioPago[]; onCerrar: () => void; onEditar: () => void; onCambio: () => void }) {
   const movs = useConsulta(() => tabla<Mov[]>(supabase.from('cc_movimientos').select('*').eq('cliente_id', c.id).order('fecha', { ascending: false }).limit(200)), [c.id, c.saldo])
+  // Qué consumió en cada ticket (y en qué mesa), para que se vea en la lista de movimientos
+  const ids = (movs.datos ?? []).map((m) => m.ticket_id).filter(Boolean) as number[]
+  const det = useConsulta(async () => {
+    if (!ids.length) return new Map<number, { mesa: string; items: string }>()
+    const [its, tks] = await Promise.all([
+      tabla<{ ticket_id: number; nombre: string; cantidad: number }[]>(supabase.from('ticket_items').select('ticket_id, nombre, cantidad').in('ticket_id', ids).order('id')),
+      tabla<{ id: number; mesa_numero: number | null; mesa_nombre: string | null }[]>(supabase.from('tickets').select('id, mesa_numero, mesa_nombre').in('id', ids))])
+    const r = new Map<number, { mesa: string; items: string }>()
+    for (const t of tks) r.set(t.id, { mesa: t.mesa_nombre || (t.mesa_numero != null ? `Mesa ${t.mesa_numero}` : ''), items: '' })
+    for (const i of its) { const x = r.get(i.ticket_id) ?? { mesa: '', items: '' }; x.items += `${x.items ? ', ' : ''}${Number(i.cantidad)}× ${i.nombre}`; r.set(i.ticket_id, x) }
+    return r
+  }, [ids.join(',')])
   const [accion, setAccion] = useState<null | 'pago' | 'ajuste'>(null)
   const saldo = Number(c.saldo)
   // Saldo después de cada movimiento (la lista viene de lo más nuevo a lo más viejo)
@@ -90,7 +102,7 @@ function DetalleCliente({ c, medios, onCerrar, onEditar, onCambio }: { c: Client
       : <div className="tbl-wrap"><table id="cl-movs"><thead><tr><th>Fecha</th><th>Qué</th><th className="r">Monto</th><th className="r">Saldo</th></tr></thead><tbody>
         {filas.map((m) => <tr key={m.id}>
           <td className="muted" style={{ whiteSpace: 'nowrap' }}>{fechaCorta(m.jornada)} {hhmm(m.fecha)}</td>
-          <td>{m.tipo === 'consumo' ? <>Consumo{m.ticket_id ? <small className="muted"> · ticket N° {m.ticket_id}</small> : null}</>
+          <td>{m.tipo === 'consumo' ? <>Consumo{m.ticket_id ? <small className="muted"> · {det.datos?.get(m.ticket_id)?.mesa ? `${det.datos.get(m.ticket_id)!.mesa} · ` : ''}ticket N° {m.ticket_id}</small> : null}{m.ticket_id && det.datos?.get(m.ticket_id)?.items ? <div className="cl-items">{det.datos.get(m.ticket_id)!.items}</div> : null}</>
             : m.tipo === 'pago' ? <>Pagó <small className="muted">· {m.medio}</small></> : <>Ajuste</>}{m.nota && <small className="muted"> · {m.nota}</small>}</td>
           <td className="r mono" style={{ color: Number(m.monto) < 0 ? 'var(--ok)' : undefined }}>{Number(m.monto) > 0 ? '+' : '−'}{plata(Math.abs(Number(m.monto)))}</td>
           <td className="r mono muted">{plata(m.despues)}</td>
