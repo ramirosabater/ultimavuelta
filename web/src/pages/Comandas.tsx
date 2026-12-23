@@ -117,7 +117,7 @@ export default function Comandas({ estacion }: { estacion: Estacion }) {
             <div className="th"><b>{nuevos.has(p.id) && <span className="t-nuevo-chip">NUEVO</span>}{datos.mesas.get(p.mesa_id) ?? 'Mesa'}</b><Pill tono={nivel as '' | 'warn' | 'crit'}>{hhmm(p.creado)} · {duracion(mm)}</Pill></div>
             {conEntradas && <div className="t-entradas-aviso">🥟 Trae entradas: sacalas primero</div>}
             <Items items={its} precios={false} marca={(i) => estacion === 'cocina' && esEntrada(i) ? <span className="chip-entrada">ENTRADA</span> : null}
-              detalle={(i) => i.producto_id ? datos.desc.get(i.producto_id) : null} />
+              detalle={(i) => estacion === 'cocina' && i.producto_id ? datos.desc.get(i.producto_id) : null} />{/* en la barra solo el nombre (y la nota: «con limón») */}
             <button className={`btn${c.estado === 'listo' ? '' : ' pri'}`} disabled={ocupado}
               onClick={async () => { if (await correr(() => rpc('avanzar_comanda', { p_pedido: p.id, p_estacion: estacion, p_estado: c.sigue }))) recargar() }}>{c.boton}</button>
           </article>
