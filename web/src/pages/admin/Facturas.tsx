@@ -41,6 +41,37 @@ export default function Facturas() {
   const totFc = autorizadas.filter((f) => f.tipo === 11).reduce((s, f) => s + Number(f.total), 0)
   const totNc = autorizadas.filter((f) => f.tipo === 13).reduce((s, f) => s + Number(f.total), 0)
 
+  const [bajando, setBajando] = useState(false)
+  // Para el contador: todas las facturas reales (no las de prueba) del período, en un archivo que abre Excel
+  const descargar = async () => {
+    setBajando(true)
+    try {
+      const todas: Factura[] = []
+      for (let i = 0; ; i += 1000) {
+        const pag = await tabla<Factura[]>(supabase.from('facturas').select('*').gte('fecha', desde).lte('fecha', hasta).eq('estado', 'autorizada').eq('ambiente', 'produccion')
+          .order('fecha').order('numero').range(i, i + 999))
+        todas.push(...pag); if (pag.length < 1000) break
+      }
+      const num = (n: number) => n.toFixed(2).replace('.', ',')
+      const celda = (v: string) => /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+      const fecha = (f: string) => f.split('-').reverse().join('/')
+      const signo = (f: Factura) => f.tipo === 13 ? -1 : 1
+      const lineas = [['Fecha', 'Comprobante', 'Punto de venta', 'Número', 'Cliente', 'Doc. tipo', 'Doc. número', 'Importe', 'CAE', 'Vence CAE', 'Anulada'].join(';')]
+      for (const f of todas) lineas.push([fecha(f.fecha), f.tipo === 13 ? 'Nota de crédito C' : 'Factura C', String(f.punto_venta).padStart(5, '0'), String(f.numero ?? '').padStart(8, '0'),
+        f.receptor || 'Consumidor final', f.doc_tipo === 80 ? 'CUIT' : f.doc_tipo === 96 ? 'DNI' : 'Sin identificar', f.doc_nro ? String(f.doc_nro) : '',
+        num(signo(f) * Number(f.total)), f.cae ?? '', f.cae_vence ? fecha(f.cae_vence) : '', f.anulada ? 'Sí' : ''].map(celda).join(';'))
+      // Resumen por mes al final
+      const meses = new Map<string, { fc: number; nc: number; n: number }>()
+      for (const f of todas) { const k = f.fecha.slice(0, 7), m = meses.get(k) ?? { fc: 0, nc: 0, n: 0 }; if (f.tipo === 13) m.nc += Number(f.total); else { m.fc += Number(f.total); m.n++ }; meses.set(k, m) }
+      lineas.push('', ['Mes', 'Facturas', 'Facturado', 'Notas de crédito', 'Neto'].join(';'))
+      let t = { fc: 0, nc: 0, n: 0 }
+      for (const [k, m] of [...meses].sort()) { lineas.push([k.split('-').reverse().join('/'), String(m.n), num(m.fc), num(-m.nc), num(m.fc - m.nc)].join(';')); t = { fc: t.fc + m.fc, nc: t.nc + m.nc, n: t.n + m.n } }
+      lineas.push(['Total', String(t.n), num(t.fc), num(-t.nc), num(t.fc - t.nc)].join(';'))
+      const url = URL.createObjectURL(new Blob(['\ufeff' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+      const a = document.createElement('a'); a.href = url; a.download = `facturas-ultima-vuelta-${desde}-al-${hasta}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000)
+    } catch (e) { alert(`No se pudo armar el archivo: ${(e as Error).message}`) } finally { setBajando(false) }
+  }
+
   return <>
     <Cabeza etiqueta="Administración" titulo="Facturas"><Pill tono="acc">Facturado {plata(totFc - totNc)}</Pill></Cabeza>
     <SubNavAdmin />
@@ -49,6 +80,8 @@ export default function Facturas() {
       <label className="campo" style={{ maxWidth: 170 }}>Hasta<input type="date" id="fa-hasta" value={hasta} min={desde} max={hoy()} onChange={(e) => e.target.value && setHasta(e.target.value)} /></label>
       <div className="chips">{([['todas', 'Todas'], ['fc', 'Facturas'], ['nc', 'Notas de crédito']] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={tipo === k} onClick={() => setTipo(k)}>{l}</button>)}</div>
       <input id="fa-buscar" placeholder="Número, nombre o DNI/CUIT" value={buscar} onChange={(e) => setBuscar(e.target.value)} style={{ maxWidth: 260 }} />
+      <button className="chip" id="fa-todo" onClick={() => { setDesde('2026-01-01'); setHasta(hoy()) }}>Desde el principio</button>
+      <button className="btn pri" id="fa-bajar" disabled={bajando} onClick={descargar}>{bajando ? 'Armando…' : '⬇ Descargar para el contador'}</button>
     </div>
     {d.error ? <div className="aviso bad">{d.error}</div> : !d.datos ? <p className="cargando">Cargando…</p>
       : !filas.length ? <div className="panel vacio" style={{ padding: 20 }}>No hay facturas en esas fechas.</div>
