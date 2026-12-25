@@ -53,6 +53,8 @@ export function FacturasPendientes({ tope, onCambio }: { tope: number; onCambio:
           : <> <Pill tono="warn">sin respuesta de ARCA</Pill></>}</span>
       <span className="num mono">{plata(Number(p.total))}</span>
       {p.estado === 'falta' && <button className="btn sm" title="Si se cargó mal (ej.: el débito no pasó y pagaron en efectivo)" onClick={() => setMedio(p)}>Cambiar medio</button>}
+      {p.tipo === 11 && p.estado !== 'pendiente' && <button className="btn sm ghost" disabled={ocupado} title="Si la hiciste directo en la página de ARCA (por ejemplo, con otro punto de venta)"
+        onClick={() => { const d = window.prompt(`Ticket N° ${p.ticket_id} (${plata(Number(p.total))}): ¿qué comprobante hiciste en ARCA?\nEj.: C 00001-00000012 (lo podés dejar vacío)`, ''); if (d !== null) correr(async () => { await rpc('facturado_por_fuera', { p_ticket: p.ticket_id, p_detalle: d }); listo() }, 'Marcado como facturado por fuera') }}>Ya lo facturé por fuera</button>}
       {p.estado === 'falta' || p.estado === 'cuenta' ? <button className="btn sm pri" onClick={() => setRehacer(p)}>Facturar</button>
         : p.estado === 'pendiente'
         ? <button className="btn sm" disabled={ocupado || !!progreso} onClick={() => correr(async () => { await reintentar(p); listo() }, p.tipo === 13 ? 'Nota de crédito hecha' : `Factura del ticket ${p.ticket_id} hecha`)}>Reintentar</button>

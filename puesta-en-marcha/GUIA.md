@@ -114,6 +114,7 @@ Se pega **una sola vez**, en orden, en **SQL Editor → New query → Run**. La 
 | `42-tablero-eventos.sql` | El tablero de Ventas suma lo que entró por eventos (señas y saldos), sin contarlo como mesa. Se puede pegar más de una vez |
 | `43-tablero-parciales.sql` | El tablero de Ventas suma los pagos parciales («Paga una parte»), que antes quedaban afuera. Se puede pegar más de una vez |
 | `44-tablero-factura-eventos.sql` | La tarjeta «Con factura» del tablero cuenta también lo de eventos. Se puede pegar más de una vez |
+| `45-facturado-por-fuera.sql` | Botón «Ya lo facturé por fuera» en Facturas pendientes (para lo que se facturó directo en ARCA). Se puede pegar más de una vez |
 
 ## Datos de prueba (para mostrar la app)
 - `5-datos-de-prueba.sql`: carga nueve semanas de movimiento inventado (ventas, caja, compras, gastos, mermas, control semanal, reservas y mesas abiertas ahora). Si la carta está vacía, carga la de `3-carta.sql`. Antes tienen que estar pegadas las actualizaciones 01 a 07.
