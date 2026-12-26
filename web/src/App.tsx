@@ -112,6 +112,8 @@ export default function App() {
     {/* La carta del QR y las reservas son públicas: no pasan por el ingreso */}
     <Route path="/m/:token" element={<Suspense fallback={null}><Publico /></Suspense>} />
     <Route path="/ver-carta" element={<Suspense fallback={null}><Publico soloVer /></Suspense>} />
+    {/* Para Instagram y redes: la carta con precios, sin pedir */}
+    <Route path="/nuestra-carta" element={<Suspense fallback={null}><Publico soloVer vitrina /></Suspense>} />
     <Route path="/factura/:codigo" element={<Suspense fallback={null}><FacturaPublica /></Suspense>} />
     <Route path="/reservar" element={<Suspense fallback={null}><Reservar /></Suspense>} />
     <Route path="/reserva/:codigo" element={<Suspense fallback={null}><Reservar /></Suspense>} />

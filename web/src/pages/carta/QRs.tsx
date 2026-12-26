@@ -8,16 +8,16 @@ import { ElegirImpresora, EstiloTiquetera, useImpresora } from '../../lib/impres
 
 /** Carta y QR → Otros QR: un QR para lo que sea (WiFi, reservas, Instagram, WhatsApp, un link o un texto), listo para imprimir */
 
-type Tipo = 'carta' | 'wifi' | 'reservas' | 'instagram' | 'whatsapp' | 'link' | 'texto'
+type Tipo = 'carta' | 'redes' | 'wifi' | 'reservas' | 'instagram' | 'whatsapp' | 'link' | 'texto'
 const TIPOS: { v: Tipo; t: string }[] = [
-  { v: 'carta', t: '📖 La carta' }, { v: 'wifi', t: '📶 WiFi' }, { v: 'reservas', t: '📅 Reservas' }, { v: 'instagram', t: '📷 Instagram' },
+  { v: 'carta', t: '📖 La carta' }, { v: 'redes', t: '📱 Carta para Instagram' }, { v: 'wifi', t: '📶 WiFi' }, { v: 'reservas', t: '📅 Reservas' }, { v: 'instagram', t: '📷 Instagram' },
   { v: 'whatsapp', t: '💬 WhatsApp' }, { v: 'link', t: '🔗 Un link' }, { v: 'texto', t: '✍️ Un texto' },
 ]
 const TAMANOS = [
   { v: 1, t: 'Grande', d: '1 por hoja' }, { v: 2, t: 'Mediano', d: '2 por hoja' },
   { v: 4, t: 'Chico', d: '4 por hoja' }, { v: 8, t: 'Calco', d: '8 por hoja' },
 ] as const
-const TITULO: Record<Tipo, string> = { carta: 'Nuestra carta', wifi: 'WiFi', reservas: 'Reservá tu mesa', instagram: 'Seguinos', whatsapp: 'Escribinos', link: '', texto: '' }
+const TITULO: Record<Tipo, string> = { carta: 'Nuestra carta', redes: 'Mirá nuestra carta', wifi: 'WiFi', reservas: 'Reservá tu mesa', instagram: 'Seguinos', whatsapp: 'Escribinos', link: '', texto: '' }
 // En los QR de WiFi hay que escapar \ ; , : "
 const escWifi = (s: string) => s.replace(/([\\;,:"])/g, '\\$1')
 const soloNumeros = (s: string) => s.replace(/\D/g, '')
@@ -26,6 +26,7 @@ function contenido(t: Tipo, f: Record<string, string>) {
   switch (t) {
     case 'wifi': return f.red ? `WIFI:T:${f.clave ? 'WPA' : 'nopass'};S:${escWifi(f.red)};${f.clave ? `P:${escWifi(f.clave)};` : ''};` : ''
     case 'carta': return `${window.location.origin}/ver-carta`
+    case 'redes': return `${window.location.origin}/nuestra-carta`
     case 'reservas': return `${window.location.origin}/reservar`
     case 'instagram': { const u = f.usuario.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, ''); return u ? `https://instagram.com/${u}` : '' }
     case 'whatsapp': { let n = soloNumeros(f.numero); if (!n) return ''; if (!n.startsWith('54')) n = '549' + n.replace(/^0/, ''); return `https://wa.me/${n}${f.mensaje.trim() ? `?text=${encodeURIComponent(f.mensaje.trim())}` : ''}` }
@@ -38,6 +39,7 @@ function textoDebajo(t: Tipo, f: Record<string, string>) {
   if (t === 'instagram') return f.usuario ? `@${f.usuario.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '')}` : ''
   if (t === 'reservas') return 'Escaneá y elegí día y hora'
   if (t === 'carta') return 'Escaneá, mirá la carta y pedí'
+  if (t === 'redes') return 'Escaneá y mirá qué hay y los precios'
   return ''
 }
 
@@ -90,6 +92,7 @@ export default function QRs() {
           <div className="chips" id="qrx-tipo" style={{ marginBottom: 12 }}>{TIPOS.map((t) => <button key={t.v} className="chip" aria-pressed={tipo === t.v} onClick={() => cambiarTipo(t.v)}>{t.t}</button>)}</div>
           {tipo === 'wifi' && <div className="two">{campo('red', 'Nombre de la red', 'Ej.: UltimaVuelta')}{campo('clave', 'Clave (vacío si no tiene)', '', { autoComplete: 'off' })}</div>}
           {tipo === 'carta' && <p className="muted" style={{ margin: 0 }}>La carta completa con precios. Se puede pedir: al mandar el pedido eligen su mesa o la barra. Va a: <b>{txt}</b> · <a href="/ver-carta" target="_blank" rel="noreferrer">verla</a></p>}
+          {tipo === 'redes' && <p className="muted" style={{ margin: 0 }}>Para Instagram, WhatsApp o la puerta: la carta con precios, <b>sin poder pedir</b> (ni llamar a la moza). Va a: <b>{txt}</b> · <a href="/nuestra-carta" target="_blank" rel="noreferrer">verla</a>. En la historia también podés poner este link con el sticker «Enlace».</p>}
           {tipo === 'reservas' && <p className="muted" style={{ margin: 0 }}>Lleva a la página para reservar mesa: <b>{txt}</b></p>}
           {tipo === 'instagram' && campo('usuario', 'Usuario de Instagram', '@ultimavuelta')}
           {tipo === 'whatsapp' && <>{campo('numero', 'Número (con característica)', '297 4123456', { inputMode: 'tel' })}{campo('mensaje', 'Mensaje que ya aparece escrito (opcional)', 'Hola! Quiero hacer un pedido')}</>}

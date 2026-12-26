@@ -103,7 +103,7 @@ function opcionesDe(desc?: string | null): string[] {
 const ESTADO = { esperando: 'Esperando al mozo', recibido: 'Recibido', preparando: 'Preparándose', listo: '¡Listo! Ya te lo llevan', entregado: 'Entregado' }
 
 /** La carta que ve el cliente al escanear el QR de la mesa. No necesita usuario. */
-export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
+export default function Publico({ soloVer = false, vitrina = false }: { soloVer?: boolean; vitrina?: boolean }) {
   const params = useParams()
   const token = soloVer ? 'ver' : params.token ?? ''
   const [c, setC] = useState<CartaQR | null>(null)
@@ -195,7 +195,7 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
   const activos = c.pedidos.filter((p) => p.estado !== 'entregado')
 
   const ver = soloVer || !!c.solo_ver
-  const pedible = c.pedidos_qr !== false
+  const pedible = c.pedidos_qr !== false && !vitrina   // la de Instagram es solo para mirar
   const boton = (p: Prod, chico = false) => { const n = carrito[p.id]?.n ?? 0; if (p.agotado || !pedible) return null
     return n ? <div className="pub-cant"><button aria-label={`Sacar ${p.nombre}`} onClick={() => sumar(p.id, -1)}>−</button><b>{n}</b><button aria-label={`Agregar otro ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button></div>
       : <button className={`pub-add${chico ? ' chico' : ''}`} aria-label={`Agregar ${p.nombre}`} onClick={() => sumar(p.id, 1)}>+</button> }
@@ -207,7 +207,8 @@ export default function Publico({ soloVer = false }: { soloVer?: boolean }) {
     {activos.length > 0 && <section className="pub-pedidos">{activos.map((p) => <div key={p.id} className={`pub-ped ${p.estado}`}>
       <b>{ESTADO[p.estado]}</b><span className="muted"> · {hhmm(p.hora)}</span>
       <div style={{ fontSize: 13 }}>{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(', ')}</div></div>)}</section>}
-    {!pedible && <div className="pub-pausa" id="pub-pausa"><b>🙋 Ahora los pedidos se toman en la mesa</b><span>{ver ? 'Mirá la carta tranquilo y cuando estés listo llamá a la moza.' : 'Mirá la carta y tocá «Llamar a la moza»: te atiende enseguida.'}</span></div>}
+    {vitrina && <div className="pub-pausa pub-vitrina" id="pub-vitrina"><b>📍 Te esperamos en Última Vuelta</b><span>Esta es nuestra carta con los precios de hoy. Vení y pedí en tu mesa. <a href="/reservar">Reservá tu mesa →</a></span></div>}
+    {!pedible && !vitrina && <div className="pub-pausa" id="pub-pausa"><b>🙋 Ahora los pedidos se toman en la mesa</b><span>{ver ? 'Mirá la carta tranquilo y cuando estés listo llamá a la moza.' : 'Mirá la carta y tocá «Llamar a la moza»: te atiende enseguida.'}</span></div>}
     {vivas.promos.length > 0 && <section className="pub-promos" id="pub-promos"><h3>🎉 Promos de ahora</h3><ul>{vivas.promos.map((pr) => { const e = etiquetaPromo(pr)
       return <li key={pr.id}><b>{pr.nombre}</b>{e.tipo && pr.tipo !== 'precio' && !pr.nombre.includes(e.tipo) ? ` · ${e.tipo}` : ''}{e.hasta ? ` · ${e.hasta}` : ''}</li> })}</ul></section>}
     <Solapas nombres={nombresCat} />
